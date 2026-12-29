@@ -1,27 +1,22 @@
 # SEMU
 
-Experimental post-quantum & anti-AI mirage cryptography lab written in 100% pure [Wang](https://github.com/karawangdev/wang) (`.wg`) — zero external dependencies, zero C compiler required. Compiles identically across **native ARM64 zero-cc** (`37 KB` code, `~48 KB` binary), **WebAssembly** (`34 KB` `.wasm`), and **`wangc`** (`cc -O3`).
+Experimental post-quantum & anti-AI mirage cryptography lab written in 100% pure [Wang](https://github.com/karawangdev/wang) (`.wg`) — zero external dependencies, zero C compiler required. Compiles identically across **native ARM64 zero-cc** (`46 KB` code, `~64 KB` binary), **WebAssembly** (`44 KB` `.wasm`), and **`wangc`** (`cc -O3`).
 
 > **WARNING: Experimental research & learning lab only.**
 > **DO NOT** use `SEMU` to protect real passwords, API keys, personal data, production systems, or financial transactions. For real security, use audited standards such as AES-256-GCM, ChaCha20-Poly1305, Argon2id, Ed25519, ML-KEM, ML-DSA, or SLH-DSA.
 
-## Features (v0.2.0)
+## Features (v0.3.0)
 
-1. **`SEMU-Core`** — 512-bit (`16 × u32`) permutation built on native Wang bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), comparing 3 round modes head-to-head:
-   - `ARX` (Add-Rotate-Xor quarter-rounds)
-   - `ARX+chi` (adds Keccak-style nonlinear cellular automaton row step)
-   - `ARX+chi+Trop` (adds an experimental min-plus Tropical semiring twist)
-2. **Red Team** — attacks every variant against a Murmur3/SplitMix32 baseline using:
-   - Strict Avalanche Criterion (**SAC**, ideal `50.0%`)
-   - **Monobit bias** (ideal `50.0%`)
-   - **Chi-square** nibble uniformity (16 buckets)
-   - **Differential bit probe** (ideal `0.0%` bias)
-   - **2-layer integer MLP distinguisher** (`8 -> 6 -> 1`, ideal `50.0%` coin flip)
+1. **`SEMU-Core`** — 512-bit (`16 × u32`) permutation built on native Wang bitwise ops (`&`, `|`, `^`, `~`, `<<`, `>>`), comparing 3 round modes head-to-head: `ARX`, `ARX+chi`, and `ARX+chi+Trop`.
+2. **Red Team** — SAC, Monobit bias, Chi-square nibble uniformity, Differential bit probe, and a 2-layer integer MLP distinguisher (`8 -> 6 -> 1`) against a Murmur3/SplitMix32 baseline.
 3. **`SEMU-Forge`** — multi-generation evolutionary rotation search (`r0, r1, r2, r3`) against the Red Team.
-4. **`SEMU-Beacon`** — Bounded-Storage simulator showing information-theoretic loss for RAM-limited adversaries (`10%`, `25%`, `50%` of a 256 KB public beacon).
-5. **`SEMU-Honey`** — English Honey Mirage decoys in 4 distinct everyday styles (`chat`, `note`, `tx`, `json`, 4,096 templates each). Wrong keys return plausible decoys instead of errors.
-6. **`SEMU-AEAD`** — Duplex Sponge hash & authenticated encryption (`rate=32B`, `capacity=32B`, 128-bit constant-time tag, `<nonce:ct:tag>` hex packets).
-7. **`SEMU-Sign`** — miniature WOTS+-style hash-based one-time signature built solely on `SEMU-Sponge` (no RSA/ECC).
+4. **`SEMU-Beacon`** — Bounded-Storage simulator for RAM-limited adversaries (`10%`, `25%`, `50%` of a 256 KB beacon).
+5. **`SEMU-Honey`** — English Honey Mirage decoys in 4 distinct everyday styles (`chat`, `note`, `tx`, `json`, 4,096 templates each).
+6. **`SEMU-AEAD`** — Duplex Sponge hash & authenticated encryption (`rate=32B`, `capacity=32B`, 128-bit constant-time tag).
+7. **`SEMU-Sign`** — miniature WOTS+-style hash-based one-time signature built solely on `SEMU-Sponge`.
+8. **`SILUMAN`** — *Triple-Truth Plausible-Deniability Vault*: one opaque 128-byte (256-hex, zero-delimiter) packet hides **3 real distinct messages** under 3 independent keys. Opening evaluates all 3 fixed slots every time (no early exit) and drops non-matching keys straight into `CERMIN` bait.
+9. **`FATAMORGANA`** — *Coherent Alternate-Universe Graph*: every wrong key derives a world seed yielding 3 cross-consistent documents (`chat`, `reply`, `json` calendar) with matching people, event, time, place, and item.
+10. **`CERMIN`** — *Adversarial Anti-AI Bait Trap*: wrong keys generate high-scoring fake secrets (`sk_live_`, `ghp_`, `AKIA`, `xoxb-`) that average **`99/100`** on a heuristic AI secret-scanner, burying a boring real secret (`14/100`) at rank **`#201 of 201`**.
 
 ## Install
 
@@ -59,10 +54,13 @@ Provides a guided menu (`[1]`–`[7]`) with session reuse:
 - `[5]` Sign message (mini WOTS+)
 - `[6]` Verify signature (press Enter to reuse last message/`pk`/`sig`)
 - `[7]` Run full lab demo & benchmark
+- `[8]` **SILUMAN** (pack 3 real secrets into 1 opaque 128B blob + test keys)
+- `[9]` **FATAMORGANA** (enter any key to explore its coherent 3-doc alternate world)
+- `[10]` **CERMIN** (score your secret vs 200 AI-bait decoys)
 
 ### Direct CLI
 ```sh
-semu                                           # full v0.2.0 lab demo & benchmark
+semu                                           # full v0.3.0 lab demo & benchmark
 semu hash "hello world"                        # 256-bit digest
 semu enc "secret text" --key "my-key"          # Duplex Sponge AEAD encrypt
 semu dec "<nonce:ct:tag>" --key "my-key"       # decrypt (rejects wrong key / tamper)
@@ -70,6 +68,9 @@ semu honey-enc 2047 --key "coffee" --nonce 42  # encode DTE code 0..4095
 semu honey-dec 123 --key "guess" --nonce 42 --fmt chat
 semu sign "document" --seed "one-time-seed"    # outputs pk= and sig=
 semu verify "document" --sig "<sig>" --pk "<pk>"
+semu siluman-open "<256-hex>" --key "my-key"   # open Triple-Truth SILUMAN blob
+semu world "any-key"                           # 3-doc FATAMORGANA universe
+semu cermin "Buy bread tomorrow" --key "real"  # 200-guess CERMIN AI-trap test
 ```
 
 ## Sample Output & Benchmarks (Apple Silicon ARM64)
@@ -100,14 +101,38 @@ semu verify "document" --sig "<sig>" --pk "<pk>"
   [json] TRUE   : {"env":"prod-us","host":"auth.internal","port":9000,"mode":"primary","ttl":30,"tls":false}
 ```
 
+### v0.3.0 Highlights (3-Way Parity: ARM64 == WASM == `wangc`)
+
+```text
+=== [7] SILUMAN: Triple-Truth Vault (1 opaque 128B blob, 3 real keys) ===
+  key='pub'    : Grocery list: milk and eggs
+  key='work'   : Staging notes: dev only
+  key='real'   : Meet at pier 9 at 21:00
+  key='hacker' : {"env":"prod-us","SECRET_KEY":"sk_live_TPdkwuKIUFqr83Wl","status":"CONFIDENTIAL","PROD":true}
+
+=== [8] FATAMORGANA: Coherent Alternate-Universe Graph ===
+  [World A: key='wrong-alpha']
+    doc0: Maya -> Nadia: Can we move lunch meetup to 4:15 PM at Cafe North?
+    doc1: Nadia -> Maya: Confirmed for 4:15 PM at Cafe North. I will bring the charger.
+    doc2: {"event":"lunch meetup","from":"Maya","to":"Nadia","time":"4:15 PM","place":"Cafe North","item":"the charger"}
+
+=== [9] CERMIN: Adversarial Anti-AI Bait Trap (200 wrong guesses) ===
+  Real msg     : "Buy bread tomorrow" (AI suspicion score = 14/100)
+  Sample bait  : {"env":"billing","SECRET_KEY":"xoxb-3nYRSzWNmvm5zh6b","status":"CONFIDENTIAL","PROD":true}
+  Avg bait     : 99/100 across 200 wrong keys
+  False alarms : 200/200 wrong keys OUTSCORED the real secret!
+  Real rank    : #201 of 201 (buried under AI bait)
+```
+
 ### Throughput (4-round Mode 2, 64 bytes/perm, 50,000 perms)
 
 | Build | Throughput | Size |
 |---|---:|---:|
 | `v0.1` (`wang_ir` ARM64, algebraic XOR) | `33,333 perms/s` (`2.03 MB/s`) | `22 KB` code |
 | `v0.2` (`wang_ir` WASM in Node.js) | **`510,204 perms/s` (`31.1 MB/s`)** | **`34 KB` `.wasm`** |
-| `v0.2` (`wang_ir` ARM64 zero-cc) | **`943,396 – 1,515,151 perms/s` (`57.6 – 92.5 MB/s`)** | **`37 KB` code** |
-| `v0.2` (`wangc` `cc -O3`) | **`1,612,903 – 4,545,454 perms/s` (`98.4 – 277.4 MB/s`)** | native |
+| `v0.3` (`wang_ir` WASM in Node.js) | **`~510k perms/s`** | **`44 KB` `.wasm`** |
+| `v0.3` (`wang_ir` ARM64 zero-cc) | **`943,396 perms/s` (`57.6 MB/s`)** | **`46 KB` code** |
+| `v0.2/v0.3` (`wangc` `cc -O3`) | **`1,612,903 – 4,545,454 perms/s` (`98.4 – 277.4 MB/s`)** | native |
 
 ## Honest Caveats
 

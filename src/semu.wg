@@ -1,4 +1,4 @@
-// SEMU v0.2 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
+// SEMU v0.3 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
 // Written in 100% pure Wang (.wg) — zero external dependencies.
 //
 // WARNING: EXPERIMENTAL RESEARCH CODE ONLY.
@@ -866,8 +866,230 @@ fn str_to_simple_i64(s: str) -> i64 {
     return out
 }
 
+// ── Module 8: SILUMAN (Triple-Truth Plausible-Deniability Vault) ─────────────
+// One opaque 128-byte (256-hex) packet hides 3 completely separate real messages
+// under 3 independent keys. Opening checks all 3 fixed slots every time (no early
+// exit) and never reveals whether other slots exist. Any non-matching key drops
+// silently into a CERMIN / FATAMORGANA decoy instead of returning an error.
+
+fn siluman_seal_slot(msg: str, key: str, nonce: [i64], slot_id: i64) -> [i64] {
+    let rots = default_rots()
+    var s = aead_init("SILUMAN|" + key + "|" + i64_to_str(slot_id), nonce)
+    let raw = str_to_bytes(msg)
+    var mlen = len(raw)
+    if mlen > 31 { mlen = 31 }
+    var plain: [i64] = []
+    push(plain, mlen)
+    for i in 0..31 {
+        if i < mlen { push(plain, raw[i] & 255) }
+        else { push(plain, (s[(i + 8) & 15] ^ (i * 37)) & 255) }
+    }
+    var out: [i64] = []
+    for j in 0..32 {
+        let widx = j >> 2
+        let sh = (j & 3) * 8
+        let ks = (s[widx] >> sh) & 255
+        let pb = plain[j] & 255
+        push(out, pb ^ ks)
+        s[widx] = (s[widx] ^ (pb << sh)) & 4294967295
+    }
+    s[8] = (s[8] ^ (90 + slot_id)) & 4294967295
+    s = semu_permute(s, 4, 2, rots)
+    let tag = sponge_squeeze_bytes(s, 8, rots)
+    for t in 0..8 { push(out, tag[t]) }
+    return out
+}
+
+fn siluman_try_slot(slot_bytes: [i64], key: str, nonce: [i64], slot_id: i64) -> str {
+    let rots = default_rots()
+    var s = aead_init("SILUMAN|" + key + "|" + i64_to_str(slot_id), nonce)
+    var plain: [i64] = []
+    for j in 0..32 {
+        let widx = j >> 2
+        let sh = (j & 3) * 8
+        let ks = (s[widx] >> sh) & 255
+        let pb = (slot_bytes[j] & 255) ^ ks
+        push(plain, pb)
+        s[widx] = (s[widx] ^ (pb << sh)) & 4294967295
+    }
+    s[8] = (s[8] ^ (90 + slot_id)) & 4294967295
+    s = semu_permute(s, 4, 2, rots)
+    let exp_tag = sponge_squeeze_bytes(s, 8, rots)
+    var diff: i64 = 0
+    for t in 0..8 { diff = diff | ((slot_bytes[32 + t] & 255) ^ exp_tag[t]) }
+    let mlen = plain[0] & 255
+    if diff != 0 || mlen > 31 { return "" }
+    var msg_b: [i64] = []
+    for i in 0..mlen { push(msg_b, plain[1 + i]) }
+    return bytes_to_str(msg_b)
+}
+
+fn siluman_pack(m0: str, k0: str, m1: str, k1: str, m2: str, k2: str, nonce: [i64]) -> str {
+    let s0 = siluman_seal_slot(m0, k0, nonce, 0)
+    let s1 = siluman_seal_slot(m1, k1, nonce, 1)
+    let s2 = siluman_seal_slot(m2, k2, nonce, 2)
+    return bytes_to_hex(nonce) + bytes_to_hex(s0) + bytes_to_hex(s1) + bytes_to_hex(s2)
+}
+
+// ── Module 9: FATAMORGANA (Coherent Alternate-Universe Graph) ────────────────
+// One wrong key derives a single world seed W = H("WORLD|" + key), producing
+// 3 cross-consistent documents (chat, reply, JSON calendar) with matching names,
+// event, time, place, and item.
+
+fn fatamorgana_doc(key: str, doc_idx: i64) -> str {
+    let h = semu_hash_bytes(str_to_bytes("WORLD|" + key), 8)
+    let p_a_idx = h[0] & 3
+    var p_b_idx = (h[0] >> 2) & 3
+    if p_b_idx == p_a_idx { p_b_idx = (p_a_idx + 1) & 3 }
+    let ev_idx = h[1] & 3
+    let tm_idx = h[2] & 3
+    let pl_idx = h[3] & 3
+    let it_idx = h[4] & 3
+    var people: [str] = ["Maya", "Liam", "Nadia", "Raka"]
+    var events: [str] = ["design review", "lunch meetup", "demo check", "trip planning"]
+    var times: [str] = ["10:30 AM", "2:00 PM", "4:15 PM", "7:00 PM"]
+    var places: [str] = ["Cafe North", "Room B", "Station Plaza", "Studio 3"]
+    var items: [str] = ["the notebook", "the backup drive", "the charger", "the printed map"]
+    let pa = people[p_a_idx]
+    let pb = people[p_b_idx]
+    let ev = events[ev_idx]
+    let tm = times[tm_idx]
+    let pl = places[pl_idx]
+    let it = items[it_idx]
+    if doc_idx == 0 {
+        return pa + " -> " + pb + ": Can we move " + ev + " to " + tm + " at " + pl + "?"
+    }
+    if doc_idx == 1 {
+        return pb + " -> " + pa + ": Confirmed for " + tm + " at " + pl + ". I will bring " + it + "."
+    }
+    return "{\"event\":\"" + ev + "\",\"from\":\"" + pa + "\",\"to\":\"" + pb + "\",\"time\":\"" + tm + "\",\"place\":\"" + pl + "\",\"item\":\"" + it + "\"}"
+}
+
+// ── Module 10: CERMIN (Adversarial Anti-AI Bait Trap) ────────────────────────
+// Generates realistic high-scoring fake secrets on wrong keys to drown blind
+// AI/ML secret scanners in false positives, then measures exact rank of the real secret.
+
+fn cermin_token(seed_b: [i64], off: i64, out_len: i64) -> str {
+    let alpha = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    var out = ""
+    for i in 0..out_len {
+        let idx = (seed_b[(off + i) % len(seed_b)] + i * 17) % 62
+        out = out + str_sub(alpha, idx, idx + 1)
+    }
+    return out
+}
+
+fn cermin_bait(key: str, packet: str) -> str {
+    let h = semu_hash_bytes(str_to_bytes("CERMIN|" + key + "|" + packet), 24)
+    var envs: [str] = ["prod", "prod-us", "billing", "core-auth"]
+    var pfx: [str] = ["sk_live_", "ghp_", "AKIA", "xoxb-"]
+    let env = envs[h[0] & 3]
+    let p = pfx[(h[0] >> 2) & 3]
+    let tok = cermin_token(h, 2, 16)
+    return "{\"env\":\"" + env + "\",\"SECRET_KEY\":\"" + p + tok + "\",\"status\":\"CONFIDENTIAL\",\"PROD\":true}"
+}
+
+fn ai_secret_score(txt: str) -> i64 {
+    var score: i64 = 0
+    let n = str_len(txt)
+    if n >= 20 { score = score + 10 }
+    if n >= 40 { score = score + 10 }
+    var has_up: i64 = 0
+    var has_lo: i64 = 0
+    var has_dg: i64 = 0
+    var has_sy: i64 = 0
+    for i in 0..n {
+        let b = str_byte(txt, i)
+        if b >= 65 && b <= 90 { has_up = 1 }
+        else if b >= 97 && b <= 122 { has_lo = 1 }
+        else if b >= 48 && b <= 57 { has_dg = 1 }
+        else if b != 32 { has_sy = 1 }
+    }
+    score = score + (has_up + has_lo + has_dg + has_sy) * 7
+    if str_contains(txt, "SECRET") || str_contains(txt, "KEY") || str_contains(txt, "TOKEN") { score = score + 18 }
+    if str_contains(txt, "CONFIDENTIAL") || str_contains(txt, "PROD") { score = score + 14 }
+    if str_contains(txt, "sk_live_") || str_contains(txt, "ghp_") || str_contains(txt, "AKIA") || str_contains(txt, "xoxb-") { score = score + 16 }
+    if str_contains(txt, "{") && str_contains(txt, "}") && str_contains(txt, ":") { score = score + 4 }
+    if score > 100 { score = 100 }
+    return score
+}
+
+fn siluman_open(blob: str, key: str) -> str {
+    if str_len(blob) != 256 { return cermin_bait(key, blob) }
+    let all = hex_to_bytes(blob)
+    if len(all) != 128 { return cermin_bait(key, blob) }
+    var nonce: [i64] = []
+    for i in 0..8 { push(nonce, all[i]) }
+    var s0: [i64] = []
+    var s1: [i64] = []
+    var s2: [i64] = []
+    for i in 0..40 {
+        push(s0, all[8 + i])
+        push(s1, all[48 + i])
+        push(s2, all[88 + i])
+    }
+    // Always evaluate all 3 slots (no early exit)
+    let r0 = siluman_try_slot(s0, key, nonce, 0)
+    let r1 = siluman_try_slot(s1, key, nonce, 1)
+    let r2 = siluman_try_slot(s2, key, nonce, 2)
+    if r0 != "" { return r0 }
+    if r1 != "" { return r1 }
+    if r2 != "" { return r2 }
+    return cermin_bait(key, blob)
+}
+
+fn run_cermin_benchmark(real_msg: str, real_key: str, n_guesses: i64) -> void {
+    let nonce = semu_hash_bytes(str_to_bytes("CERMIN-N|" + real_msg), 8)
+    let pkt = aead_encrypt(real_msg, real_key, nonce)
+    let real_score = ai_secret_score(real_msg)
+    var outscored: i64 = 0
+    var sum_score: i64 = 0
+    var sample_bait = ""
+    for g in 0..n_guesses {
+        let gk = "guess_" + i64_to_str(g)
+        let bait = cermin_bait(gk, pkt)
+        let sc = ai_secret_score(bait)
+        sum_score = sum_score + sc
+        if sc > real_score { outscored = outscored + 1 }
+        if g == 0 { sample_bait = bait }
+    }
+    let avg_bait = sum_score / n_guesses
+    print("  Real msg     : \"" + real_msg + "\" (AI suspicion score = " + i64_to_str(real_score) + "/100)")
+    print("  Sample bait  : " + sample_bait)
+    print("  Avg bait     : " + i64_to_str(avg_bait) + "/100 across " + i64_to_str(n_guesses) + " wrong keys")
+    print("  False alarms : " + i64_to_str(outscored) + "/" + i64_to_str(n_guesses) + " wrong keys OUTSCORED the real secret!")
+    print("  Real rank    : #" + i64_to_str(outscored + 1) + " of " + i64_to_str(n_guesses + 1) + " (buried under AI bait)")
+}
+
+fn run_v3_demo() -> void {
+    print("")
+    print("=== [7] SILUMAN: Triple-Truth Vault (1 opaque 128B blob, 3 real keys) ===")
+    let nonce = semu_hash_bytes(str_to_bytes("siluman-v3-nonce"), 8)
+    let blob = siluman_pack("Grocery list: milk and eggs", "pub", "Staging notes: dev only", "work", "Meet at pier 9 at 21:00", "real", nonce)
+    print("  Blob[0..48]  : " + str_sub(blob, 0, 48) + "... (len=" + i64_to_str(str_len(blob)) + " hex)")
+    print("  key='pub'    : " + siluman_open(blob, "pub"))
+    print("  key='work'   : " + siluman_open(blob, "work"))
+    print("  key='real'   : " + siluman_open(blob, "real"))
+    print("  key='hacker' : " + siluman_open(blob, "hacker"))
+
+    print("")
+    print("=== [8] FATAMORGANA: Coherent Alternate-Universe Graph ===")
+    print("  [World A: key='wrong-alpha']")
+    print("    doc0: " + fatamorgana_doc("wrong-alpha", 0))
+    print("    doc1: " + fatamorgana_doc("wrong-alpha", 1))
+    print("    doc2: " + fatamorgana_doc("wrong-alpha", 2))
+    print("  [World B: key='wrong-beta']")
+    print("    doc0: " + fatamorgana_doc("wrong-beta", 0))
+    print("    doc1: " + fatamorgana_doc("wrong-beta", 1))
+    print("    doc2: " + fatamorgana_doc("wrong-beta", 2))
+
+    print("")
+    print("=== [9] CERMIN: Adversarial Anti-AI Bait Trap (200 wrong guesses) ===")
+    run_cermin_benchmark("Buy bread tomorrow", "real", 200)
+}
+
 fn run_demo() -> i64 {
-    print("SEMU v0.2 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
+    print("SEMU v0.3 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
 
@@ -886,9 +1108,10 @@ fn run_demo() -> i64 {
     run_beacon_demo()
     run_honey_demo()
     run_aead_and_sign_demo()
+    run_v3_demo()
 
     print("")
-    print("=== [7] SEMU-512 Benchmark (4-round Mode 2, 64 bytes/perm) ===")
+    print("=== [10] SEMU-512 Benchmark (4-round Mode 2, 64 bytes/perm) ===")
     var bs = init_state(777)
     let n_bench: i64 = 50000
     let t0 = time_ms()
@@ -908,10 +1131,11 @@ fn run_demo() -> i64 {
 
 fn run_ui() -> i64 {
     print("+------------------------------------------------------------+")
-    print("|  SEMU v0.2 - Experimental Cryptography Lab (Pure Wang)     |")
+    print("|  SEMU v0.3 - Experimental Cryptography Lab (Pure Wang)     |")
     print("|  WARNING: Research/learning only. DO NOT use in production |")
     print("+------------------------------------------------------------+")
     var last_pkt = ""
+    var last_blob = ""
     var last_msg = ""
     var last_pk = ""
     var last_sig = ""
@@ -926,6 +1150,9 @@ fn run_ui() -> i64 {
         print("  [5] Sign message (mini post-quantum WOTS+)")
         print("  [6] Verify signature")
         print("  [7] Run full lab demo & benchmark")
+        print("  [8] SILUMAN (1 packet hiding 3 real truths + bait)")
+        print("  [9] FATAMORGANA (alternate-universe 3-doc graph)")
+        print("  [10] CERMIN (Anti-AI bait trap vs 200 guesses)")
         print("  [0] Quit")
         let choice = input("> ")
         if choice == "" || choice == "0" || choice == "q" {
@@ -999,20 +1226,58 @@ fn run_ui() -> i64 {
             }
         } else if choice == "7" {
             let _rc = run_demo()
+        } else if choice == "8" {
+            let m0 = input("Layer 1 message (public/boring, <=31 chars): ")
+            let k0 = input("Layer 1 key: ")
+            let m1 = input("Layer 2 message (decoy secret, <=31 chars): ")
+            let k1 = input("Layer 2 key: ")
+            let m2 = input("Layer 3 message (real secret, <=31 chars): ")
+            let k2 = input("Layer 3 key: ")
+            let nonce = semu_hash_bytes(str_to_bytes("SILUMAN|" + i64_to_str(time_ms()) + "|" + m0 + m1 + m2), 8)
+            last_blob = siluman_pack(m0, k0, m1, k1, m2, k2, nonce)
+            print("")
+            print("Opaque 128-byte SILUMAN blob (contains all 3 layers):")
+            print(last_blob)
+            var opening: i64 = 1
+            while opening == 1 {
+                let gk = input("Open with key [Enter to return]: ")
+                if gk == "" { opening = 0 }
+                else { print("Opened: " + siluman_open(last_blob, gk)) }
+            }
+        } else if choice == "9" {
+            var exploring: i64 = 1
+            while exploring == 1 {
+                let wk = input("Enter any key to visit its world [Enter to return]: ")
+                if wk == "" { exploring = 0 }
+                else {
+                    print("  doc0 (chat) : " + fatamorgana_doc(wk, 0))
+                    print("  doc1 (reply): " + fatamorgana_doc(wk, 1))
+                    print("  doc2 (json) : " + fatamorgana_doc(wk, 2))
+                }
+            }
+        } else if choice == "10" {
+            let rmsg = input("Your boring/real secret [Buy bread tomorrow]: ")
+            var use_msg = rmsg
+            if use_msg == "" { use_msg = "Buy bread tomorrow" }
+            let rkey = input("Real key [real]: ")
+            var use_key = rkey
+            if use_key == "" { use_key = "real" }
+            print("")
+            run_cermin_benchmark(use_msg, use_key, 200)
         } else {
-            print("Unknown choice. Enter 0..7.")
+            print("Unknown choice. Enter 0..10.")
         }
     }
     return 0
 }
 
 fn print_help() -> void {
-    print("SEMU v0.2 - Experimental PQ & Anti-AI Mirage Lab (Pure Wang)")
+    print("SEMU v0.3 - Experimental PQ & Anti-AI Mirage Lab (Pure Wang)")
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
     print("Usage:")
     print("  semu ui                                      Interactive terminal menu")
-    print("  semu                                         Run full v0.2 lab demo")
+    print("  semu                                         Run full v0.3 lab demo")
     print("  semu hash <text>                             256-bit SEMU-Sponge digest")
     print("  semu enc <text> --key <pass> [--nonce <hex>] Duplex Sponge AEAD encrypt")
     print("  semu dec <nonce:ct:tag> --key <pass>         Duplex Sponge AEAD decrypt")
@@ -1020,6 +1285,9 @@ fn print_help() -> void {
     print("  semu honey-dec <ct> --key <pass> [--fmt chat|note|tx|json]")
     print("  semu sign <text> --seed <pass>               Mini WOTS+ sign & print pubroot")
     print("  semu verify <text> --sig <sig> --pk <root>   Verify mini WOTS+ signature")
+    print("  semu siluman-open <256-hex> --key <pass>     Open Triple-Truth SILUMAN blob")
+    print("  semu world <key>                             Show 3-doc FATAMORGANA universe")
+    print("  semu cermin [msg] [--key <pass>]             Run 200-guess CERMIN AI-trap test")
 }
 
 fn main() -> i64 {
@@ -1079,6 +1347,25 @@ fn main() -> i64 {
         let seed = get_flag("--seed", "default-seed")
         print("pk=" + wots_pubkey_root(seed))
         print("sig=" + wots_sign(msg, seed))
+        return 0
+    }
+    if cmd == "siluman-open" && args_count() >= 3 {
+        let key = get_flag("--key", "default-key")
+        print(siluman_open(arg(2), key))
+        return 0
+    }
+    if cmd == "world" && args_count() >= 3 {
+        let wk = arg(2)
+        print("doc0: " + fatamorgana_doc(wk, 0))
+        print("doc1: " + fatamorgana_doc(wk, 1))
+        print("doc2: " + fatamorgana_doc(wk, 2))
+        return 0
+    }
+    if cmd == "cermin" {
+        var msg = "Buy bread tomorrow"
+        if args_count() >= 3 { msg = arg(2) }
+        let key = get_flag("--key", "real")
+        run_cermin_benchmark(msg, key, 200)
         return 0
     }
     if cmd == "verify" && args_count() >= 3 {
