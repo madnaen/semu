@@ -663,36 +663,56 @@ fn aead_decrypt(packet: str, key: str) -> str {
     return bytes_to_str(pt)
 }
 
-// ── Module 6: SEMU-Honey (Rich Indonesian DTE: tx, chat, json) ───────────────
+// ── Module 6: SEMU-Honey (English DTE Mirage: chat, tx, json, note) ──────────
 
 fn dte_decode_fmt(code: i64, fmt: str) -> str {
     var v = code & 4095
     if v < 0 { v = v + 4096 }
     if fmt == "chat" {
-        var who: [str] = ["Raka", "Dina", "Bima", "Sari"]
-        var verb: [str] = ["sudah push", "lagi cek", "barusan deploy", "minta review"]
-        var obj: [str] = ["branch staging", "service billing", "PR #142", "backup database"]
-        var when: [str] = ["tadi pagi", "barusan", "jam 14.00", "malam ini"]
-        var tone: [str] = ["aman!", "tolong cek ya", "udah lulus tes", "sip lanjut"]
-        var tag: [str] = ["(OK)", "(URGENT)", "(FYI)", "(DONE)"]
-        return who[v & 3] + ": \"" + verb[(v >> 2) & 3] + " " + obj[(v >> 4) & 3] + " " + when[(v >> 6) & 3] + ", " + tone[(v >> 8) & 3] + "\" " + tag[(v >> 10) & 3]
+        var who: [str] = ["Alex", "Maya", "Liam", "Nadia"]
+        var openers: [str] = ["Stopping by", "Heading over to", "Just left", "Waiting near"]
+        var places: [str] = ["the coffee shop", "downtown", "the train station", "the corner bakery"]
+        var whens: [str] = ["in 15 mins", "around 7 PM", "after work", "tomorrow morning"]
+        var notes: [str] = ["bring a jacket", "text me when here", "my phone is at 20%", "running a bit late"]
+        var tags: [str] = ["", " :)", " - see u!", " (on my way)"]
+        return who[v & 3] + ": " + openers[(v >> 2) & 3] + " " + places[(v >> 4) & 3] + " " + whens[(v >> 6) & 3] + ", " + notes[(v >> 8) & 3] + tags[(v >> 10) & 3]
+    }
+    if fmt == "note" {
+        var cats: [str] = ["Reminder", "Errand", "Idea", "Plan"]
+        var acts: [str] = ["Pick up", "Double-check", "Sort out", "Follow up on"]
+        var items: [str] = ["the coffee beans", "the dentist appointment", "the airport ride", "the charger and keys"]
+        var times: [str] = ["before noon", "this Friday", "on Monday", "tonight"]
+        var places: [str] = ["near home", "at the mall", "online", "downtown"]
+        var prios: [str] = ["[low]", "[normal]", "[high]", "[done]"]
+        return cats[v & 3] + ": " + acts[(v >> 2) & 3] + " " + items[(v >> 4) & 3] + " " + times[(v >> 6) & 3] + " (" + places[(v >> 8) & 3] + ") " + prios[(v >> 10) & 3]
     }
     if fmt == "json" {
-        var env: [str] = ["staging", "canary", "prod-id", "sandbox"]
-        var host: [str] = ["api.karawang.dev", "db.internal", "edge.app.id", "queue.core"]
+        var env: [str] = ["staging", "canary", "prod-us", "sandbox"]
+        var host: [str] = ["api.example.net", "auth.internal", "cdn.edge.io", "jobs.core"]
         var port: [str] = ["5432", "6379", "8080", "9000"]
         var mode: [str] = ["readonly", "primary", "replica", "drain"]
         var ttl: [str] = ["30", "120", "300", "3600"]
         var flag: [str] = ["true", "false", "true", "false"]
         return "{\"env\":\"" + env[v & 3] + "\",\"host\":\"" + host[(v >> 2) & 3] + "\",\"port\":" + port[(v >> 4) & 3] + ",\"mode\":\"" + mode[(v >> 6) & 3] + "\",\"ttl\":" + ttl[(v >> 8) & 3] + ",\"tls\":" + flag[(v >> 10) & 3] + "}"
     }
-    var actions: [str] = ["Transfer", "Bayar", "Tarik", "Deposit"]
-    var amounts: [str] = ["Rp 250rb", "Rp 1.5jt", "Rp 8jt", "Rp 25jt"]
-    var targets: [str] = ["Server Prod", "Tim Desain", "Vendor Cloud", "Rekening Cadangan"]
-    var channels: [str] = ["BI-FAST", "VA Mandiri", "QRIS Bisnis", "Transfer Bank"]
-    var statuses: [str] = ["[TERVERIFIKASI]", "[MENUNGGU]", "[SELESAI]", "[DIJADWALKAN]"]
-    var notes: [str] = ["ref#A1", "ref#B4", "ref#C9", "ref#D2"]
-    return actions[v & 3] + " " + amounts[(v >> 2) & 3] + " -> " + targets[(v >> 4) & 3] + " via " + channels[(v >> 6) & 3] + " " + statuses[(v >> 8) & 3] + " " + notes[(v >> 10) & 3]
+    var actions: [str] = ["Transfer", "Payment", "Withdrawal", "Deposit"]
+    var amounts: [str] = ["$42.50", "$180.00", "$640.00", "$1,250.00"]
+    var targets: [str] = ["Grocery Mart", "Cloud Hosting", "Savings Vault", "Design Studio"]
+    var channels: [str] = ["Debit Card", "ACH", "Wire", "Instant Pay"]
+    var statuses: [str] = ["[CLEARED]", "[PENDING]", "[COMPLETED]", "[SCHEDULED]"]
+    var refs: [str] = ["ref#A14", "ref#B82", "ref#C39", "ref#D67"]
+    return actions[v & 3] + " " + amounts[(v >> 2) & 3] + " -> " + targets[(v >> 4) & 3] + " via " + channels[(v >> 6) & 3] + " " + statuses[(v >> 8) & 3] + " " + refs[(v >> 10) & 3]
+}
+
+fn honey_aead_decrypt(packet: str, key: str, fmt: str) -> str {
+    let real = aead_decrypt(packet, key)
+    let is_err = (str_len(real) >= 5 && str_sub(real, 0, 5) == "[ERR:") || (str_len(real) >= 13 && str_sub(real, 0, 13) == "[AUTH FAILED:")
+    if is_err {
+        let h = semu_hash_bytes(str_to_bytes("DECOY|" + fmt + "|" + key + "|" + packet), 4)
+        let code = (h[0] | (h[1] << 8)) & 4095
+        return dte_decode_fmt(code, fmt)
+    }
+    return real
 }
 
 fn honey_ks12(key: str, nonce: i64) -> i64 {
@@ -711,18 +731,18 @@ fn honey_decrypt(cipher: i64, key: str, nonce: i64, fmt: str) -> str {
 
 fn run_honey_demo() -> void {
     print("")
-    print("=== [4] SEMU-Honey: Rich Indonesian DTE Mirage (4096 spaces x 3 formats) ===")
+    print("=== [4] SEMU-Honey: English DTE Mirage (4096 spaces x 4 formats) ===")
     let nonce: i64 = 20261229
-    let key = "kopi-karawang"
-    var fmts: [str] = ["tx", "chat", "json"]
-    var codes: [i64] = [2731, 1522, 3190]
+    let key = "morning-coffee"
+    var fmts: [str] = ["chat", "note", "tx", "json"]
+    var codes: [i64] = [1522, 913, 2731, 3190]
     for fi in 0..len(fmts) {
         let fmt = fmts[fi]
         let c = codes[fi]
         let ct = honey_encrypt(c, key, nonce)
         print("  [" + fmt + "] TRUE   : " + honey_decrypt(ct, key, nonce, fmt))
-        print("  [" + fmt + "] WRONG1 : " + honey_decrypt(ct, "salah-123", nonce, fmt))
-        print("  [" + fmt + "] WRONG2 : " + honey_decrypt(ct, "tebakan-ai", nonce, fmt))
+        print("  [" + fmt + "] WRONG1 : " + honey_decrypt(ct, "wrong-123", nonce, fmt))
+        print("  [" + fmt + "] WRONG2 : " + honey_decrypt(ct, "ai-guess", nonce, fmt))
     }
 }
 
@@ -882,80 +902,105 @@ fn run_demo() -> i64 {
     let kbs = (perms_s * 64) / 1024
     print("  " + i64_to_str(n_bench) + " perms in " + i64_to_str(dt) + " ms -> " + i64_to_str(perms_s) + " perms/s (" + i64_to_str(kbs) + " KB/s) [digest0=" + i64_to_str(bs[0]) + "]")
     print("")
-    print("Tip: jalankan 'semu ui' buat menu interaktif yang gampang dipakai.")
+    print("Tip: run 'semu ui' for the interactive terminal menu.")
     return 0
 }
 
 fn run_ui() -> i64 {
     print("+------------------------------------------------------------+")
-    print("|  SEMU v0.2 - Lab Kriptografi Eksperimen (Pure Wang)        |")
-    print("|  PERINGATAN: Hanya untuk belajar, JANGAN untuk data asli!  |")
+    print("|  SEMU v0.2 - Experimental Cryptography Lab (Pure Wang)     |")
+    print("|  WARNING: Research/learning only. DO NOT use in production |")
     print("+------------------------------------------------------------+")
+    var last_pkt = ""
+    var last_msg = ""
+    var last_pk = ""
+    var last_sig = ""
     var running: i64 = 1
     while running == 1 {
         print("")
-        print("Pilih menu:")
-        print("  [1] Hash 256-bit (acak sidik jari teks)")
-        print("  [2] Enkripsi pesan (AEAD)")
-        print("  [3] Dekripsi pesan (AEAD)")
-        print("  [4] Honey Mirage (kunci salah = pesan palsu masuk akal)")
-        print("  [5] Buat tanda tangan anti-kuantum mini (Sign)")
-        print("  [6] Cek tanda tangan (Verify)")
-        print("  [7] Jalankan semua demo & benchmark")
-        print("  [0] Keluar")
+        print("Choose a mode:")
+        print("  [1] Hash 256-bit (one-way fingerprint)")
+        print("  [2] Encrypt message (AEAD)")
+        print("  [3] Decrypt message (AEAD)")
+        print("  [4] Honey Mirage (wrong key returns plausible English decoy)")
+        print("  [5] Sign message (mini post-quantum WOTS+)")
+        print("  [6] Verify signature")
+        print("  [7] Run full lab demo & benchmark")
+        print("  [0] Quit")
         let choice = input("> ")
         if choice == "" || choice == "0" || choice == "q" {
-            print("Selesai.")
+            print("Done.")
             running = 0
         } else if choice == "1" {
-            let txt = input("Teks yang mau di-hash: ")
-            print("Hasil hash: " + semu_hash_hex(txt, 32))
+            let txt = input("Text to hash: ")
+            print("Hash: " + semu_hash_hex(txt, 32))
         } else if choice == "2" {
-            let msg = input("Pesan rahasia: ")
-            let key = input("Kunci rahasia: ")
+            let msg = input("Secret message: ")
+            let key = input("Secret key: ")
             let nonce = semu_hash_bytes(str_to_bytes("NONCE|" + i64_to_str(time_ms()) + "|" + msg), 8)
+            last_pkt = aead_encrypt(msg, key, nonce)
             print("")
-            print("Paket terenkripsi (simpan semua teks ini):")
-            print(aead_encrypt(msg, key, nonce))
+            print("Encrypted packet (saved for menu [3]):")
+            print(last_pkt)
         } else if choice == "3" {
-            let pkt = input("Tempel paket (nonce:ct:tag): ")
-            let key = input("Kunci rahasia: ")
-            print("Hasil dekripsi: " + aead_decrypt(pkt, key))
+            var prompt_p = "Paste packet (nonce:ct:tag): "
+            if last_pkt != "" { prompt_p = "Packet [Enter to reuse last]: " }
+            var pkt = input(prompt_p)
+            if pkt == "" { pkt = last_pkt }
+            let key = input("Secret key: ")
+            print("Result: " + aead_decrypt(pkt, key))
         } else if choice == "4" {
-            let fmt_raw = input("Format mirage (tx / chat / json) [tx]: ")
+            let fmt_raw = input("Decoy style (chat / note / tx / json) [chat]: ")
             var fmt = fmt_raw
-            if fmt != "chat" && fmt != "json" { fmt = "tx" }
-            let code_s = input("Kode pesan 0..4095 [2047]: ")
-            var code = str_to_simple_i64(code_s)
-            if code_s == "" { code = 2047 }
-            code = code & 4095
-            let real_key = input("Kunci asli: ")
-            let ct = honey_encrypt(code, real_key, 20261229)
+            if fmt != "note" && fmt != "tx" && fmt != "json" { fmt = "chat" }
+            let msg = input("Your real message: ")
+            let real_key = input("Real key: ")
+            let nonce = semu_hash_bytes(str_to_bytes("HONEY|" + i64_to_str(time_ms()) + "|" + msg), 8)
+            let pkt = aead_encrypt(msg, real_key, nonce)
+            last_pkt = pkt
             print("")
-            print("Pesan asli  : " + dte_decode_fmt(code, fmt))
-            print("Ciphertext  : " + i64_to_str(ct))
-            print("[KUNCI ASLI]: " + honey_decrypt(ct, real_key, 20261229, fmt))
-            let guess = input("Coba masukkan kunci tebakan (salah juga boleh): ")
-            print("[TEBAKAN]   : " + honey_decrypt(ct, guess, 20261229, fmt))
+            print("Packet     : " + pkt)
+            print("[TRUE KEY] : " + honey_aead_decrypt(pkt, real_key, fmt))
+            var guessing: i64 = 1
+            while guessing == 1 {
+                let guess = input("Try a guess key [Enter to return]: ")
+                if guess == "" {
+                    guessing = 0
+                } else {
+                    print("[DECRYPTED]: " + honey_aead_decrypt(pkt, guess, fmt))
+                }
+            }
         } else if choice == "5" {
-            let msg = input("Pesan/dokumen yang mau ditandatangani: ")
-            let seed = input("Seed rahasia (pakai sekali saja): ")
+            let msg = input("Message to sign: ")
+            let seed = input("Secret seed (one-time use): ")
+            last_msg = msg
+            last_pk = wots_pubkey_root(seed)
+            last_sig = wots_sign(msg, seed)
             print("")
-            print("pk =" + wots_pubkey_root(seed))
-            print("sig=" + wots_sign(msg, seed))
+            print("pk =" + last_pk)
+            print("sig=" + last_sig)
         } else if choice == "6" {
-            let msg = input("Pesan/dokumen asli: ")
-            let pk = input("Tempel pk : ")
-            let sig = input("Tempel sig: ")
+            var mp = "Original message: "
+            if last_msg != "" { mp = "Message [Enter to reuse last]: " }
+            var msg = input(mp)
+            if msg == "" { msg = last_msg }
+            var pkp = "Paste pk: "
+            if last_pk != "" { pkp = "pk [Enter to reuse last]: " }
+            var pk = input(pkp)
+            if pk == "" { pk = last_pk }
+            var sp = "Paste sig: "
+            if last_sig != "" { sp = "sig [Enter to reuse last]: " }
+            var sig = input(sp)
+            if sig == "" { sig = last_sig }
             if wots_verify(msg, sig, pk) == 1 {
-                print("Status: VALID (pesan & tanda tangan cocok!)")
+                print("Status: VALID (message and signature match)")
             } else {
-                print("Status: INVALID (pesan berubah atau tanda tangan salah!)")
+                print("Status: INVALID (message modified or signature mismatch)")
             }
         } else if choice == "7" {
             let _rc = run_demo()
         } else {
-            print("Pilihan tidak dikenal. Ketik angka 0..7.")
+            print("Unknown choice. Enter 0..7.")
         }
     }
     return 0
@@ -966,13 +1011,13 @@ fn print_help() -> void {
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
     print("Usage:")
-    print("  semu ui                                      Interactive terminal menu (paling gampang!)")
+    print("  semu ui                                      Interactive terminal menu")
     print("  semu                                         Run full v0.2 lab demo")
     print("  semu hash <text>                             256-bit SEMU-Sponge digest")
     print("  semu enc <text> --key <pass> [--nonce <hex>] Duplex Sponge AEAD encrypt")
     print("  semu dec <nonce:ct:tag> --key <pass>         Duplex Sponge AEAD decrypt")
-    print("  semu honey-enc <0..4095> --key <pass>        Encode Indonesian DTE code")
-    print("  semu honey-dec <ct> --key <pass> [--fmt tx|chat|json]")
+    print("  semu honey-enc <0..4095> --key <pass>        Encode English DTE code")
+    print("  semu honey-dec <ct> --key <pass> [--fmt chat|note|tx|json]")
     print("  semu sign <text> --seed <pass>               Mini WOTS+ sign & print pubroot")
     print("  semu verify <text> --sig <sig> --pk <root>   Verify mini WOTS+ signature")
 }
