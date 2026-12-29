@@ -4,6 +4,7 @@
   title: "SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers",
   authors: ("Ahmad Zulkarnaen",),
   affiliation: "Independent Researcher (KarawangDev)",
+  author_email: "azulkarnaen@outlook.com",
   author_url: "https://naen.me",
   date: "2026-12-29",
   version: "Preprint v0.3.1",
