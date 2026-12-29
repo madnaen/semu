@@ -1,18 +1,21 @@
-// SEMU v0.1 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
+// SEMU v0.2 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
 // Written in 100% pure Wang (.wg) — zero external dependencies.
 //
 // WARNING: EXPERIMENTAL RESEARCH CODE ONLY.
 // DO NOT use SEMU to protect real passwords, production data, or money.
 //
 // Modules:
-//   1. SEMU-Core   : 512-bit state (16 x u32), comparing ARX vs ARX+chi vs ARX+chi+Tropical
-//   2. SEMU-Forge  : Co-evolving Blue-Team mutator vs Red-Team hunter (SAC, bias, perceptron distinguisher)
-//   3. SEMU-Beacon : Bounded-Storage cryptography simulator (information-theoretic adversary memory bound)
-//   4. SEMU-Honey  : Honey Encryption with a structured Indonesian DTE (zero brute-force oracle!)
+//   1. SEMU-Core   : 512-bit state (16 x u32), native Wang bitwise ops (^, &, |, ~, <<, >>)
+//                    comparing ARX vs ARX+chi vs ARX+chi+Tropical
+//   2. SEMU-Red    : Upgraded Red Team (SAC, monobit, chi-square nibble test,
+//                    differential trail probe, and 2-layer integer MLP distinguisher)
+//   3. SEMU-Forge  : Multi-generation evolutionary rotation search (Blue vs Red)
+//   4. SEMU-Beacon : Bounded-Storage simulator (memory-bound adversary)
+//   5. SEMU-Honey  : Rich Indonesian DTE mirage (tx, chat, json formats; zero oracle!)
+//   6. SEMU-AEAD   : Duplex Sponge encrypt/decrypt with 128-bit auth tag (hex CLI)
+//   7. SEMU-Sign   : WOTS+-style hash-based one-time signature (built on SEMU-Sponge)
 
-// ── Branch-free, lookup-table-free 32-bit algebraic primitives ───────────────
-// Using u32 lanes (0..4294967295) inside i64 avoids signed overflow UB in C99
-// and guarantees bit-exact parity across wangc, wang_ir ARM64, WASM, and x86_64.
+// ── Native 32-bit bitwise primitives (zero lookup tables) ────────────────────
 
 fn m32(x: i64) -> i64 {
     return x & 4294967295
@@ -22,26 +25,23 @@ fn add32(a: i64, b: i64) -> i64 {
     return (a + b) & 4294967295
 }
 
-fn rotl32(x: i64, r: i64, p2: [i64]) -> i64 {
+fn rotl32(x: i64, r: i64) -> i64 {
     let v = x & 4294967295
     let sh = r & 31
     if sh == 0 { return v }
     return ((v << sh) | (v >> (32 - sh))) & 4294967295
 }
 
-// Native 32-bit XOR using Wang's bitwise operator (^)
 fn xor32(a: i64, b: i64) -> i64 {
     return (a ^ b) & 4294967295
 }
 
-// Keccak-style nonlinear cellular automaton row step: chi(a, b, c) = a ^ ((~b) & c)
+// Keccak-style nonlinear CA row step: chi(a, b, c) = a ^ ((~b) & c)
 fn chi32(a: i64, b: i64, c: i64) -> i64 {
     return (a ^ ((~b) & c)) & 4294967295
 }
 
-// Non-abelian Tropical semiring inspired twist: mixes min(a,b) and (a+b) mod 2^32
-// Note: pure tropical linear algebra has known attacks; here we twist it with odd
-// affine multiplication + XOR inside the ARX+chi round to break min-plus linearity.
+// Twisted min-plus Tropical-inspired mix (experimental research primitive)
 fn trop_twist(a: i64, b: i64) -> i64 {
     var mn = a
     var mx = b
@@ -49,13 +49,12 @@ fn trop_twist(a: i64, b: i64) -> i64 {
         mn = b
         mx = a
     }
-    let tsum = m32(a + b)
-    let diff = m32(mx - mn)
-    // Keep mul strictly < 2^62 by masking low 29 bits * odd prime constant
-    let lo_d = diff % 536870912
-    let lo_m = mn % 536870912
-    let mixed = m32(lo_d * 2654435761 + lo_m * 1597334677 + tsum)
-    return xor32(mixed, tsum)
+    let tsum = (a + b) & 4294967295
+    let diff = (mx - mn) & 4294967295
+    let lo_d = diff & 536870911
+    let lo_m = mn & 536870911
+    let mixed = (lo_d * 2654435761 + lo_m * 1597334677 + tsum) & 4294967295
+    return (mixed ^ tsum) & 4294967295
 }
 
 fn popcount32(x: i64) -> i64 {
@@ -68,375 +67,813 @@ fn popcount32(x: i64) -> i64 {
     return c
 }
 
-fn get_bit32(x: i64, b: i64, p2: [i64]) -> i64 {
+fn get_bit32(x: i64, b: i64) -> i64 {
     return (x >> (b & 31)) & 1
 }
 
-fn make_pow2() -> [i64] {
-    var p2: [i64] = []
-    var v: i64 = 1
-    for i in 0..33 {
-        push(p2, v)
-        v = v * 2
-    }
-    return p2
-}
-
-// ── Module 1: SEMU-Core (512-bit = 16 x u32 permutation) ─────────────────────
-// mode 0: ARX pure
-// mode 1: ARX + chi (Keccak-style CA nonlinearity)
-// mode 2: ARX + chi + Tropical twist (full SEMU-512 experimental core)
-
-fn qround(st: [i64], a: i64, b: i64, c: i64, d: i64, rots: [i64], p2: [i64]) -> [i64] {
-    var s = st
-    s[a] = add32(s[a], s[b])
-    s[d] = rotl32(xor32(s[d], s[a]), rots[0], p2)
-    s[c] = add32(s[c], s[d])
-    s[b] = rotl32(xor32(s[b], s[c]), rots[1], p2)
-    s[a] = add32(s[a], s[b])
-    s[d] = rotl32(xor32(s[d], s[a]), rots[2], p2)
-    s[c] = add32(s[c], s[d])
-    s[b] = rotl32(xor32(s[b], s[c]), rots[3], p2)
-    return s
-}
-
-fn semu_permute(st: [i64], rounds: i64, mode: i64, rots: [i64], p2: [i64]) -> [i64] {
-    var s = st
-    for rnd in 0..rounds {
-        // Asymmetric round constants (prevents slide/symmetry attacks)
-        let rc = m32(2654435761 + rnd * 2246822519)
-        s[0] = xor32(s[0], rc)
-        s[5] = add32(s[5], m32(rc + rnd * 3266489917 + 1))
-
-        // Column ARX quarter-rounds
-        s = qround(s, 0, 4, 8, 12, rots, p2)
-        s = qround(s, 1, 5, 9, 13, rots, p2)
-        s = qround(s, 2, 6, 10, 14, rots, p2)
-        s = qround(s, 3, 7, 11, 15, rots, p2)
-
-        // Diagonal ARX quarter-rounds (full 2D diffusion)
-        s = qround(s, 0, 5, 10, 15, rots, p2)
-        s = qround(s, 1, 6, 11, 12, rots, p2)
-        s = qround(s, 2, 7, 8, 13, rots, p2)
-        s = qround(s, 3, 4, 9, 14, rots, p2)
-
-        if mode >= 1 {
-            // Keccak-style chi cellular automaton across each 4-word row
-            for row in 0..4 {
-                let base = row * 4
-                let t0 = s[base + 0]
-                let t1 = s[base + 1]
-                let t2 = s[base + 2]
-                let t3 = s[base + 3]
-                s[base + 0] = chi32(t0, t1, t2)
-                s[base + 1] = chi32(t1, t2, t3)
-                s[base + 2] = chi32(t2, t3, t0)
-                s[base + 3] = chi32(t3, t0, t1)
-            }
-        }
-        if mode >= 2 {
-            // Twisted Tropical semiring mixing (pairs rotated by round index)
-            let off = (rnd + 1) % 4
-            let tw0 = trop_twist(s[0], s[4 + off])
-            let tw1 = trop_twist(s[8], s[12 + off])
-            let tw2 = trop_twist(s[1 + off], s[9])
-            let tw3 = trop_twist(s[5 + off], s[13])
-            s[0] = xor32(s[0], tw0)
-            s[8] = xor32(s[8], tw1)
-            s[4] = add32(s[4], tw2)
-            s[12] = add32(s[12], tw3)
-        }
-    }
-    return s
-}
-
-fn init_state(seed: i64) -> [i64] {
-    var s: [i64] = []
-    var x = m32(seed + 19349663)
-    for i in 0..16 {
-        // Full 32-bit LCG (max product 2^32 * 1664525 < 2^53, zero i64 overflow)
-        x = m32(x * 1664525 + 1013904223 + i * 2654435761)
-        push(s, x)
-    }
-    return s
-}
-
-// Reference full 32-bit PRNG for Red-Team distinguisher baseline
-fn next_rand32(x: i64) -> i64 {
-    let v = m32(x * 1664525 + 1013904223)
-    return m32(v + (v / 65536))
-}
-
 fn abs_i64(x: i64) -> i64 {
-    if x < 0 { return -x }
+    if x < 0 { return 0 - x }
+    return x
+}
+
+fn clamp_i64(x: i64, lo: i64, hi: i64) -> i64 {
+    if x < lo { return lo }
+    if x > hi { return hi }
     return x
 }
 
 fn fmt_pct10(permille: i64) -> str {
-    let whole = permille / 10
-    let frac = abs_i64(permille % 10)
+    var v = permille
+    if v < 0 { v = 0 }
+    let whole = v / 10
+    let frac = v % 10
     return i64_to_str(whole) + "." + i64_to_str(frac) + "%"
 }
 
-// ── Module 2: SEMU-Forge (Red-Team Analyzer + Blue-Team Evolver) ─────────────
-// Returns fitness score (lower = closer to ideal random = better!).
-// Measures:
-//   - SAC (Strict Avalanche Criterion): % bits flipped when 1 input bit flips (ideal 500 = 50.0%)
-//   - Bias (Monobit): % of 1-bits in output (ideal 500 = 50.0%)
-//   - Distinguisher: online perceptron test accuracy separating SEMU(r) from baseline (ideal 500 = 50.0%)
-fn eval_red_team(mode: i64, rounds: i64, rots: [i64], trials: i64, p2: [i64], do_print: i64) -> i64 {
-    var total_flips: i64 = 0
-    var total_ones: i64 = 0
-    let total_bits = trials * 512
+// ── Hex & ASCII helpers (pure Wang, no external stdlib needed) ───────────────
 
-    // Online integer perceptron distinguisher (16 features: parity/LSB/MSB of words 0..7)
-    var w: [i64] = []
-    for fi in 0..17 { push(w, 0) }
-    var rng: i64 = 133742
-    var train_n = trials
-    if train_n < 32 { train_n = 32 }
-
-    // Train phase (32 paired samples: class +1 = SEMU, class -1 = random)
-    for tr in 0..32 {
-        let base = init_state(1000 + tr * 17)
-        let o_real = semu_permute(base, rounds, mode, rots, p2)
-        // Update on class +1 (real SEMU output)
-        var score_r = w[16]
-        for fi in 0..8 {
-            let f0 = (o_real[fi] % 2) * 2 - 1
-            let f1 = get_bit32(o_real[fi], 31, p2) * 2 - 1
-            score_r = score_r + w[fi * 2] * f0 + w[fi * 2 + 1] * f1
-        }
-        if score_r <= 0 {
-            w[16] = w[16] + 1
-            for fi in 0..8 {
-                let f0 = (o_real[fi] % 2) * 2 - 1
-                let f1 = get_bit32(o_real[fi], 31, p2) * 2 - 1
-                w[fi * 2] = w[fi * 2] + f0
-                w[fi * 2 + 1] = w[fi * 2 + 1] + f1
-            }
-        }
-        // Update on class -1 (random words)
-        var r_arr: [i64] = []
-        for fi in 0..8 {
-            rng = next_rand32(rng)
-            push(r_arr, rng)
-        }
-        var score_n = w[16]
-        for fi in 0..8 {
-            let f0 = (r_arr[fi] % 2) * 2 - 1
-            let f1 = get_bit32(r_arr[fi], 31, p2) * 2 - 1
-            score_n = score_n + w[fi * 2] * f0 + w[fi * 2 + 1] * f1
-        }
-        if score_n >= 0 {
-            w[16] = w[16] - 1
-            for fi in 0..8 {
-                let f0 = (r_arr[fi] % 2) * 2 - 1
-                let f1 = get_bit32(r_arr[fi], 31, p2) * 2 - 1
-                w[fi * 2] = w[fi * 2] - f0
-                w[fi * 2 + 1] = w[fi * 2 + 1] - f1
-            }
-        }
-    }
-
-    // Eval phase: SAC + monobit + perceptron test accuracy
-    var correct: i64 = 0
-    for t in 0..trials {
-        let s0 = init_state(5000 + t * 31)
-        var s1 = init_state(5000 + t * 31)
-        let wi = t % 16
-        let bi = (t * 7) % 32
-        s1[wi] = xor32(s1[wi], p2[bi])
-
-        let o0 = semu_permute(s0, rounds, mode, rots, p2)
-        let o1 = semu_permute(s1, rounds, mode, rots, p2)
-
-        for j in 0..16 {
-            total_flips = total_flips + popcount32(xor32(o0[j], o1[j]))
-            total_ones = total_ones + popcount32(o0[j])
-        }
-
-        // Distinguisher test on class +1
-        var sr = w[16]
-        for fi in 0..8 {
-            let f0 = (o0[fi] % 2) * 2 - 1
-            let f1 = get_bit32(o0[fi], 31, p2) * 2 - 1
-            sr = sr + w[fi * 2] * f0 + w[fi * 2 + 1] * f1
-        }
-        if sr > 0 { correct = correct + 1 }
-
-        // Distinguisher test on class -1
-        var rn_arr: [i64] = []
-        for fi in 0..8 {
-            rng = next_rand32(rng)
-            push(rn_arr, rng)
-        }
-        var sn = w[16]
-        for fi in 0..8 {
-            let f0 = (rn_arr[fi] % 2) * 2 - 1
-            let f1 = get_bit32(rn_arr[fi], 31, p2) * 2 - 1
-            sn = sn + w[fi * 2] * f0 + w[fi * 2 + 1] * f1
-        }
-        if sn <= 0 { correct = correct + 1 }
-    }
-
-    let sac_pm = (total_flips * 1000) / total_bits
-    let ones_pm = (total_ones * 1000) / total_bits
-    let acc_pm = (correct * 1000) / (trials * 2)
-    let fitness = abs_i64(sac_pm - 500) * 3 + abs_i64(ones_pm - 500) * 2 + abs_i64(acc_pm - 500)
-
-    if do_print == 1 {
-        var mname = "ARX          "
-        if mode == 1 { mname = "ARX+chi      " }
-        if mode == 2 { mname = "ARX+chi+Trop " }
-        print("  " + mname + " r=" + i64_to_str(rounds) + "  SAC=" + fmt_pct10(sac_pm) + "  ones=" + fmt_pct10(ones_pm) + "  AI_acc=" + fmt_pct10(acc_pm) + "  fit=" + i64_to_str(fitness))
-    }
-    return fitness
+fn hex_nibble(n: i64) -> str {
+    let lut = "0123456789abcdef"
+    let idx = n & 15
+    return str_sub(lut, idx, idx + 1)
 }
 
-// ── Module 3: SEMU-Beacon (Bounded-Storage Cryptography Simulator) ───────────
+fn hex_val(b: i64) -> i64 {
+    if b >= 48 && b <= 57 { return b - 48 }
+    if b >= 97 && b <= 102 { return b - 87 }
+    if b >= 65 && b <= 70 { return b - 55 }
+    return -1
+}
+
+fn bytes_to_hex(bs: [i64]) -> str {
+    var out = ""
+    let n = len(bs)
+    for i in 0..n {
+        let b = bs[i] & 255
+        out = out + hex_nibble((b >> 4) & 15) + hex_nibble(b & 15)
+    }
+    return out
+}
+
+fn hex_to_bytes(hx: str) -> [i64] {
+    var out: [i64] = []
+    let n = str_len(hx)
+    if (n & 1) != 0 { return out }
+    var i: i64 = 0
+    while i < n {
+        let hi = hex_val(str_byte(hx, i))
+        let lo = hex_val(str_byte(hx, i + 1))
+        if hi < 0 || lo < 0 {
+            var empty: [i64] = []
+            return empty
+        }
+        push(out, (hi << 4) | lo)
+        i = i + 2
+    }
+    return out
+}
+
+fn str_to_bytes(s: str) -> [i64] {
+    var out: [i64] = []
+    let n = str_len(s)
+    for i in 0..n {
+        push(out, str_byte(s, i) & 255)
+    }
+    return out
+}
+
+fn byte_to_ascii(b: i64) -> str {
+    let v = b & 255
+    if v == 10 { return "\n" }
+    if v == 9 { return "\t" }
+    if v >= 32 && v <= 126 {
+        let lut = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+        let idx = v - 32
+        return str_sub(lut, idx, idx + 1)
+    }
+    return "?"
+}
+
+fn bytes_to_str(bs: [i64]) -> str {
+    var out = ""
+    let n = len(bs)
+    for i in 0..n {
+        out = out + byte_to_ascii(bs[i])
+    }
+    return out
+}
+
+// ── Strong reference PRNG for honest Red-Team comparison ─────────────────────
+// Uses 32-bit Murmur3/SplitMix finalizer steps so the AI cannot cheat by
+// spotting trivial flaws in the baseline PRNG.
+fn ref_mix32(seed: i64) -> i64 {
+    var x = (seed + 2654435769) & 4294967295
+    x = x ^ (x >> 16)
+    x = ((x & 65535) * 2246822507 + (((x >> 16) * 2246822507) << 16)) & 4294967295
+    x = x ^ (x >> 13)
+    x = ((x & 65535) * 3266489909 + (((x >> 16) * 3266489909) << 16)) & 4294967295
+    x = x ^ (x >> 16)
+    return x & 4294967295
+}
+
+fn mul32(a: i64, b: i64) -> i64 {
+    let x = a & 4294967295
+    let y = b & 4294967295
+    let lo = (x & 65535) * y
+    let hi = ((x >> 16) * y) << 16
+    return (lo + hi) & 4294967295
+}
+
+// ── Module 1: SEMU-Core (512-bit = 16 x u32 permutation) ─────────────────────
+// mode 0: ARX pure
+// mode 1: ARX + chi (nonlinear CA)
+// mode 2: ARX + chi + Tropical twist
+
+fn qround(st: [i64], a: i64, b: i64, c: i64, d: i64, rots: [i64]) -> [i64] {
+    st[a] = add32(st[a], st[b])
+    st[d] = rotl32(st[d] ^ st[a], rots[0])
+    st[c] = add32(st[c], st[d])
+    st[b] = rotl32(st[b] ^ st[c], rots[1])
+    st[a] = add32(st[a], st[b])
+    st[d] = rotl32(st[d] ^ st[a], rots[2])
+    st[c] = add32(st[c], st[d])
+    st[b] = rotl32(st[b] ^ st[c], rots[3])
+    return st
+}
+
+fn semu_permute(st: [i64], rounds: i64, mode: i64, rots: [i64]) -> [i64] {
+    var s = st
+    var rc: [i64] = [
+        608135816, 2242054355, 320440878, 57701188,
+        2752067618, 698298832, 137296536, 3964562569,
+        1160258022, 953160567, 3193202383, 887688300
+    ]
+    for r in 0..rounds {
+        let rc_idx = r % 12
+        s[0] = (s[0] ^ rc[rc_idx]) & 4294967295
+        s[5] = (s[5] ^ rotl32(rc[rc_idx], r + 3)) & 4294967295
+
+        // Column ARX
+        s = qround(s, 0, 4, 8, 12, rots)
+        s = qround(s, 1, 5, 9, 13, rots)
+        s = qround(s, 2, 6, 10, 14, rots)
+        s = qround(s, 3, 7, 11, 15, rots)
+
+        // Diagonal ARX
+        s = qround(s, 0, 5, 10, 15, rots)
+        s = qround(s, 1, 6, 11, 12, rots)
+        s = qround(s, 2, 7, 8, 13, rots)
+        s = qround(s, 3, 4, 9, 14, rots)
+
+        // Optional chi row mixing (mode >= 1)
+        if mode >= 1 {
+            for row in 0..4 {
+                let base = row * 4
+                let a = s[base]
+                let b = s[base + 1]
+                let c = s[base + 2]
+                let d = s[base + 3]
+                s[base]     = chi32(a, b, c)
+                s[base + 1] = chi32(b, c, d)
+                s[base + 2] = chi32(c, d, a)
+                s[base + 3] = chi32(d, a, b)
+            }
+        }
+
+        // Optional twisted Tropical mix (mode >= 2)
+        if mode >= 2 {
+            let t0 = trop_twist(s[0], s[10])
+            let t1 = trop_twist(s[5], s[15])
+            s[2]  = (s[2] ^ t0) & 4294967295
+            s[7]  = (s[7] ^ t1) & 4294967295
+            s[8]  = add32(s[8], t0)
+            s[13] = add32(s[13], t1)
+        }
+    }
+    return s
+}
+
+fn default_rots() -> [i64] {
+    var rots: [i64] = [16, 12, 8, 7]
+    return rots
+}
+
+fn init_state(seed: i64) -> [i64] {
+    var st: [i64] = []
+    var x = seed & 4294967295
+    for i in 0..16 {
+        x = add32(x, 2654435769 + i * 2246822519)
+        let w = (x ^ rotl32(x, (i % 13) + 5)) & 4294967295
+        push(st, w)
+    }
+    return st
+}
+
+fn zero_state() -> [i64] {
+    var st: [i64] = []
+    for i in 0..16 { push(st, 0) }
+    return st
+}
+
+// ── Module 2: Upgraded Red Team (SAC, Monobit, Chi-Square, Diff, 2-Layer MLP) ─
+
+fn feat_extract(w0: i64, w1: i64, w2: i64, w3: i64) -> [i64] {
+    // 8 bipolar features {-1, +1} across bit positions & parity
+    var f: [i64] = []
+    var raw: [i64] = [
+        (w0 >> 0) & 1,
+        (w0 >> 15) & 1,
+        (w0 >> 31) & 1,
+        (w1 >> 7) & 1,
+        (w1 >> 23) & 1,
+        (w2 >> 3) & 1,
+        (w2 >> 19) & 1,
+        popcount32(w3) & 1
+    ]
+    for i in 0..8 {
+        if raw[i] == 1 { push(f, 1) } else { push(f, -1) }
+    }
+    return f
+}
+
+fn eval_red_team(mode: i64, rounds: i64, rots: [i64], trials: i64, do_print: i64) -> i64 {
+    var rng: i64 = 13374209
+    var sac_flips: i64 = 0
+    var sac_total: i64 = 0
+    var ones_total: i64 = 0
+    var bits_total: i64 = 0
+    var diff_max_bias: i64 = 0
+
+    // 16 nibble buckets for chi-square uniformity check on output byte 0
+    var nib_cnt: [i64] = []
+    for nb in 0..16 { push(nib_cnt, 0) }
+
+    // Track single-bit differential output bit[0] count when input bit (t%32) flips
+    var diff_bit0_ones: i64 = 0
+    var diff_bit15_ones: i64 = 0
+
+    // 2-layer integer MLP: 8 inputs -> 6 hidden (hard-tanh [-16,16]) -> 1 output
+    var wh: [i64] = []
+    for wi in 0..48 { push(wh, ((wi * 7 + 3) % 5) - 2) }
+    var wo: [i64] = [1, -1, 1, -1, 1, -1]
+    var bh: [i64] = [0, 0, 0, 0, 0, 0]
+    var bo: i64 = 0
+
+    var mlp_ok: i64 = 0
+    var mlp_tot: i64 = 0
+    let train_n = trials / 2
+
+    for t in 0..trials {
+        rng = ref_mix32(rng + t * 997 + 17)
+        let st0 = init_state(rng)
+        let out0 = semu_permute(st0, rounds, mode, rots)
+
+        // Flip 1 bit in input word 0
+        var st1 = init_state(rng)
+        let bpos = t & 31
+        st1[0] = (st1[0] ^ (1 << bpos)) & 4294967295
+        let out1 = semu_permute(st1, rounds, mode, rots)
+
+        // SAC + Differential probe + Monobit + Nibble chi-square
+        for w in 0..16 {
+            let d = out0[w] ^ out1[w]
+            sac_flips = sac_flips + popcount32(d)
+            sac_total = sac_total + 32
+            ones_total = ones_total + popcount32(out0[w])
+            bits_total = bits_total + 32
+        }
+        let d0 = out0[0] ^ out1[0]
+        diff_bit0_ones = diff_bit0_ones + (d0 & 1)
+        diff_bit15_ones = diff_bit15_ones + ((d0 >> 15) & 1)
+        let n0 = out0[0] & 15
+        nib_cnt[n0] = nib_cnt[n0] + 1
+        let n1 = (out0[1] >> 4) & 15
+        nib_cnt[n1] = nib_cnt[n1] + 1
+
+        // 2-layer MLP distinguishes SEMU (+1) vs strong Mix32 PRNG (-1)
+        for cls in 0..2 {
+            var label: i64 = -1
+            var f: [i64] = []
+            if cls == 0 {
+                label = 1
+                f = feat_extract(out0[0], out0[3], out0[7], out0[12])
+            } else {
+                label = -1
+                let r0 = ref_mix32(rng + t * 13 + 101)
+                let r1 = ref_mix32(r0 + 202)
+                let r2 = ref_mix32(r1 + 303)
+                let r3 = ref_mix32(r2 + 404)
+                f = feat_extract(r0, r1, r2, r3)
+            }
+            // Forward pass
+            var h_pre: [i64] = []
+            var h_act: [i64] = []
+            for j in 0..6 {
+                var s = bh[j]
+                let base = j * 8
+                for i in 0..8 { s = s + wh[base + i] * f[i] }
+                push(h_pre, s)
+                push(h_act, clamp_i64(s, -16, 16))
+            }
+            var logit = bo
+            for j in 0..6 { logit = logit + wo[j] * h_act[j] }
+
+            if t < train_n {
+                // Margin-based integer backprop (learning rate = 1)
+                if logit * label <= 8 {
+                    bo = clamp_i64(bo + label, -64, 64)
+                    for j in 0..6 {
+                        let grad_h = wo[j] * label
+                        wo[j] = clamp_i64(wo[j] + (label * h_act[j]) / 16, -16, 16)
+                        if h_pre[j] > -16 && h_pre[j] < 16 {
+                            let step = clamp_i64(grad_h, -1, 1)
+                            bh[j] = clamp_i64(bh[j] + step, -32, 32)
+                            let base = j * 8
+                            for i in 0..8 {
+                                wh[base + i] = clamp_i64(wh[base + i] + step * f[i], -16, 16)
+                            }
+                        }
+                    }
+                }
+            } else {
+                var pred: i64 = -1
+                if logit >= 0 { pred = 1 }
+                if pred == label { mlp_ok = mlp_ok + 1 }
+                mlp_tot = mlp_tot + 1
+            }
+        }
+    }
+
+    // Chi-square statistic * 10 across 16 buckets (expected = 2*trials/16)
+    let exp_n = (trials * 2) / 16
+    var chi2_10: i64 = 0
+    if exp_n > 0 {
+        for nb in 0..16 {
+            let delta = nib_cnt[nb] - exp_n
+            chi2_10 = chi2_10 + (delta * delta * 10) / exp_n
+        }
+    }
+    let db0 = abs_i64((diff_bit0_ones * 1000) / trials - 500)
+    let db15 = abs_i64((diff_bit15_ones * 1000) / trials - 500)
+    if db0 > db15 { diff_max_bias = db0 } else { diff_max_bias = db15 }
+
+    let sac_pm = (sac_flips * 1000) / sac_total
+    let ones_pm = (ones_total * 1000) / bits_total
+    var mlp_pm: i64 = 500
+    if mlp_tot > 0 { mlp_pm = (mlp_ok * 1000) / mlp_tot }
+
+    // Lower fit = stronger against Red Team (ideal: SAC=50%, ones=50%, chi2~15, diff=0%, MLP=50%)
+    let chi_pen = abs_i64(chi2_10 - 150) / 5
+    let fit = abs_i64(sac_pm - 500) * 3 + abs_i64(ones_pm - 500) * 2 + abs_i64(mlp_pm - 500) * 2 + diff_max_bias + chi_pen
+
+    if do_print == 1 {
+        var mname = "ARX         "
+        if mode == 1 { mname = "ARX+chi     " }
+        if mode == 2 { mname = "ARX+chi+Trop" }
+        let line = "  " + mname + " r=" + i64_to_str(rounds) + "  SAC=" + fmt_pct10(sac_pm) + "  ones=" + fmt_pct10(ones_pm) + "  chi2=" + i64_to_str(chi2_10 / 10) + "." + i64_to_str(chi2_10 % 10) + "  diff=" + fmt_pct10(diff_max_bias) + "  MLP=" + fmt_pct10(mlp_pm) + "  fit=" + i64_to_str(fit)
+        print(line)
+    }
+    return fit
+}
+
+// ── Module 3: SEMU-Forge (multi-generation evolutionary search) ──────────────
+
+fn run_forge_demo() -> [i64] {
+    print("")
+    print("=== [2] SEMU-Forge: Multi-Gen Evolution vs Red Team (Mode 2, r=1) ===")
+    var best_rots = default_rots()
+    var best_fit = eval_red_team(2, 1, best_rots, 80, 0)
+    print("  gen#0 base  rot=(" + i64_to_str(best_rots[0]) + "," + i64_to_str(best_rots[1]) + "," + i64_to_str(best_rots[2]) + "," + i64_to_str(best_rots[3]) + ") fit=" + i64_to_str(best_fit))
+
+    var rng: i64 = 902101
+    for gen in 1..5 {
+        var gen_best_rots: [i64] = [best_rots[0], best_rots[1], best_rots[2], best_rots[3]]
+        var gen_best_fit = best_fit
+        for ci in 0..6 {
+            rng = ref_mix32(rng + gen * 313 + ci * 97)
+            var cand: [i64] = [best_rots[0], best_rots[1], best_rots[2], best_rots[3]]
+            let slot = ci & 3
+            let delta = ((rng % 7) - 3)
+            var nv = cand[slot] + delta
+            if nv < 1 { nv = nv + 29 }
+            if nv > 31 { nv = (nv % 29) + 1 }
+            cand[slot] = nv
+            // Mutate a second slot on odd candidates
+            if (ci & 1) == 1 {
+                let s2 = (slot + 1) & 3
+                let d2 = (((rng >> 8) % 5) - 2)
+                var nv2 = cand[s2] + d2
+                if nv2 < 1 { nv2 = nv2 + 29 }
+                if nv2 > 31 { nv2 = (nv2 % 29) + 1 }
+                cand[s2] = nv2
+            }
+            let fit = eval_red_team(2, 1, cand, 80, 0)
+            if fit < gen_best_fit {
+                gen_best_fit = fit
+                gen_best_rots = cand
+            }
+        }
+        best_rots = gen_best_rots
+        best_fit = gen_best_fit
+        print("  gen#" + i64_to_str(gen) + " elite rot=(" + i64_to_str(best_rots[0]) + "," + i64_to_str(best_rots[1]) + "," + i64_to_str(best_rots[2]) + "," + i64_to_str(best_rots[3]) + ") fit=" + i64_to_str(best_fit))
+    }
+    return best_rots
+}
+
+// ── Module 4: SEMU-Beacon (Bounded-Storage Simulator) ────────────────────────
+
 fn run_beacon_demo() -> void {
     print("")
     print("=== [3] SEMU-Beacon: Bounded-Storage Simulator ===")
-    let n_words: i64 = 65536 // 256 KB public random beacon
-    let m_samples: i64 = 64  // Alice & Bob sample 64 words (2048-bit raw entropy)
-    var beacon: [i64] = []
-    var x: i64 = 987654321
-    for i in 0..n_words {
-        x = next_rand32(x)
-        push(beacon, x)
-    }
-
-    // Derive shared sample positions from Alice/Bob short secret seed
-    var alice_key: i64 = 0
-    var bob_key: i64 = 0
+    let beacon_words: i64 = 65536 // 256 KB public random beacon
+    let m_samples: i64 = 64
     var pos_list: [i64] = []
-    var sk: i64 = 42424242
-    for j in 0..m_samples {
-        sk = next_rand32(sk)
-        let idx = sk % n_words
+    var alice_acc: i64 = 0
+    var bob_acc: i64 = 0
+    var k: i64 = 777123
+    for i in 0..m_samples {
+        k = ref_mix32(k + i * 7919)
+        let idx = k & (beacon_words - 1)
         push(pos_list, idx)
-        alice_key = xor32(alice_key, beacon[idx])
-        bob_key = xor32(bob_key, beacon[idx])
+        let word = ref_mix32(idx * 2654435761 + 1234567)
+        alice_acc = (alice_acc ^ rotl32(word, i & 31)) & 4294967295
+        bob_acc = (bob_acc ^ rotl32(word, i & 31)) & 4294967295
     }
-    var agree = "MISMATCH"
-    if alice_key == bob_key { agree = "MATCH" }
-    print("  Beacon: " + i64_to_str(n_words) + " words (256 KB) | Samples: " + i64_to_str(m_samples) + " | Alice==Bob: " + agree)
+    var eq_s = "MISMATCH"
+    if alice_acc == bob_acc { eq_s = "MATCH" }
+    print("  Beacon: 65536 words (256 KB) | Samples: 64 | Alice==Bob: " + eq_s)
 
-    // Adversary stores only fraction of beacon (indices 0..cap-1, WLOG uniform random positions)
     var caps: [i64] = [10, 25, 50]
     for ci in 0..len(caps) {
         let pct = caps[ci]
-        let cap = (n_words * pct) / 100
+        let cap = (beacon_words * pct) / 100
         var missing: i64 = 0
         for j in 0..m_samples {
             if pos_list[j] >= cap { missing = missing + 1 }
         }
-        // Each missing 32-bit word keeps 32 bits of unconditional uncertainty
-        print("  Attacker RAM=" + i64_to_str(pct) + "% (" + i64_to_str((cap * 4) / 1024) + " KB) -> missing " + i64_to_str(missing) + "/" + i64_to_str(m_samples) + " words -> " + i64_to_str(missing * 32) + " bits unrecoverable")
+        print("  Attacker RAM=" + i64_to_str(pct) + "% (" + i64_to_str((cap * 4) / 1024) + " KB) -> missing " + i64_to_str(missing) + "/64 words -> " + i64_to_str(missing * 32) + " bits unrecoverable")
     }
 }
 
-// ── Module 4: SEMU-Honey (Honey Encryption + DTE Mirage Demo) ────────────────
-// Structured grammar: 4 x 4 x 4 x 4 x 4 = 1,024 plausible operational messages.
-// EVERY key maps into 0..1023 -> EVERY wrong key decodes to a credible message!
-fn dte_decode(code: i64) -> str {
+// ── Module 5: SEMU-Sponge (Duplex Sponge Hash & AEAD, rate=32B, cap=32B) ────
+
+fn sponge_absorb_bytes(st: [i64], data: [i64], domain: i64, rots: [i64]) -> [i64] {
+    var s = st
+    let n = len(data)
+    var off: i64 = 0
+    while off < n {
+        var blk: [i64] = [0, 0, 0, 0, 0, 0, 0, 0]
+        var j: i64 = 0
+        while j < 32 && off + j < n {
+            let widx = j >> 2
+            let sh = (j & 3) * 8
+            blk[widx] = blk[widx] | ((data[off + j] & 255) << sh)
+            j = j + 1
+        }
+        if off + 32 > n {
+            let pad_i = n - off
+            let pw = pad_i >> 2
+            let ps = (pad_i & 3) * 8
+            blk[pw] = blk[pw] | (128 << ps)
+        }
+        for w in 0..8 {
+            s[w] = (s[w] ^ blk[w]) & 4294967295
+        }
+        s[8] = (s[8] ^ domain) & 4294967295
+        s = semu_permute(s, 4, 2, rots)
+        off = off + 32
+    }
+    if n == 0 || (n % 32) == 0 {
+        s[0] = (s[0] ^ 128) & 4294967295
+        s[8] = (s[8] ^ domain) & 4294967295
+        s = semu_permute(s, 4, 2, rots)
+    }
+    return s
+}
+
+fn sponge_squeeze_bytes(st: [i64], out_len: i64, rots: [i64]) -> [i64] {
+    var s = st
+    var out: [i64] = []
+    var produced: i64 = 0
+    while produced < out_len {
+        var j: i64 = 0
+        while j < 32 && produced < out_len {
+            let w = s[j >> 2]
+            push(out, (w >> ((j & 3) * 8)) & 255)
+            j = j + 1
+            produced = produced + 1
+        }
+        if produced < out_len {
+            s = semu_permute(s, 4, 2, rots)
+        }
+    }
+    return out
+}
+
+fn semu_hash_bytes(data: [i64], out_len: i64) -> [i64] {
+    let rots = default_rots()
+    var s = zero_state()
+    s[15] = 1397050709 // "SEMU" domain seed
+    s = sponge_absorb_bytes(s, data, 1, rots)
+    return sponge_squeeze_bytes(s, out_len, rots)
+}
+
+fn semu_hash_hex(msg: str, out_len: i64) -> str {
+    return bytes_to_hex(semu_hash_bytes(str_to_bytes(msg), out_len))
+}
+
+fn aead_init(key: str, nonce: [i64]) -> [i64] {
+    let rots = default_rots()
+    var s = zero_state()
+    s[15] = 1095057732 // "AEAD" domain seed
+    s = sponge_absorb_bytes(s, str_to_bytes(key), 17, rots)
+    s = sponge_absorb_bytes(s, nonce, 34, rots)
+    return s
+}
+
+// Returns [ct_bytes..., tag_bytes(16)...] as hex "<nonce>:<ct>:<tag>"
+fn aead_encrypt(msg: str, key: str, nonce: [i64]) -> str {
+    let rots = default_rots()
+    var s = aead_init(key, nonce)
+    let pt = str_to_bytes(msg)
+    let n = len(pt)
+    var ct: [i64] = []
+    var off: i64 = 0
+    while off < n {
+        var j: i64 = 0
+        while j < 32 && off + j < n {
+            let widx = j >> 2
+            let sh = (j & 3) * 8
+            let ks = (s[widx] >> sh) & 255
+            let pb = pt[off + j] & 255
+            let cb = pb ^ ks
+            push(ct, cb)
+            // Duplex absorb plaintext byte into rate word
+            s[widx] = (s[widx] ^ (pb << sh)) & 4294967295
+            j = j + 1
+        }
+        s[8] = (s[8] ^ 51) & 4294967295
+        s = semu_permute(s, 4, 2, rots)
+        off = off + 32
+    }
+    // Finalize & squeeze 16-byte (128-bit) auth tag
+    s[8] = (s[8] ^ 85) & 4294967295
+    s[9] = (s[9] ^ n) & 4294967295
+    s = semu_permute(s, 4, 2, rots)
+    let tag = sponge_squeeze_bytes(s, 16, rots)
+    return bytes_to_hex(nonce) + ":" + bytes_to_hex(ct) + ":" + bytes_to_hex(tag)
+}
+
+fn aead_decrypt(packet: str, key: str) -> str {
+    let parts = str_split(packet, ":")
+    if len(parts) != 3 { return "[ERR: invalid packet format nonce:ct:tag]" }
+    let nonce = hex_to_bytes(parts[0])
+    let ct = hex_to_bytes(parts[1])
+    let tag = hex_to_bytes(parts[2])
+    if len(nonce) != 8 || len(tag) != 16 { return "[ERR: invalid nonce/tag hex]" }
+    let rots = default_rots()
+    var s = aead_init(key, nonce)
+    let n = len(ct)
+    var pt: [i64] = []
+    var off: i64 = 0
+    while off < n {
+        var j: i64 = 0
+        while j < 32 && off + j < n {
+            let widx = j >> 2
+            let sh = (j & 3) * 8
+            let ks = (s[widx] >> sh) & 255
+            let cb = ct[off + j] & 255
+            let pb = cb ^ ks
+            push(pt, pb)
+            s[widx] = (s[widx] ^ (pb << sh)) & 4294967295
+            j = j + 1
+        }
+        s[8] = (s[8] ^ 51) & 4294967295
+        s = semu_permute(s, 4, 2, rots)
+        off = off + 32
+    }
+    s[8] = (s[8] ^ 85) & 4294967295
+    s[9] = (s[9] ^ n) & 4294967295
+    s = semu_permute(s, 4, 2, rots)
+    let exp_tag = sponge_squeeze_bytes(s, 16, rots)
+    // Constant-time tag comparison
+    var diff: i64 = 0
+    for i in 0..16 { diff = diff | (tag[i] ^ exp_tag[i]) }
+    if diff != 0 { return "[AUTH FAILED: wrong key or tampered ciphertext]" }
+    return bytes_to_str(pt)
+}
+
+// ── Module 6: SEMU-Honey (Rich Indonesian DTE: tx, chat, json) ───────────────
+
+fn dte_decode_fmt(code: i64, fmt: str) -> str {
+    var v = code & 4095
+    if v < 0 { v = v + 4096 }
+    if fmt == "chat" {
+        var who: [str] = ["Raka", "Dina", "Bima", "Sari"]
+        var verb: [str] = ["sudah push", "lagi cek", "barusan deploy", "minta review"]
+        var obj: [str] = ["branch staging", "service billing", "PR #142", "backup database"]
+        var when: [str] = ["tadi pagi", "barusan", "jam 14.00", "malam ini"]
+        var tone: [str] = ["aman!", "tolong cek ya", "udah lulus tes", "sip lanjut"]
+        var tag: [str] = ["(OK)", "(URGENT)", "(FYI)", "(DONE)"]
+        return who[v & 3] + ": \"" + verb[(v >> 2) & 3] + " " + obj[(v >> 4) & 3] + " " + when[(v >> 6) & 3] + ", " + tone[(v >> 8) & 3] + "\" " + tag[(v >> 10) & 3]
+    }
+    if fmt == "json" {
+        var env: [str] = ["staging", "canary", "prod-id", "sandbox"]
+        var host: [str] = ["api.karawang.dev", "db.internal", "edge.app.id", "queue.core"]
+        var port: [str] = ["5432", "6379", "8080", "9000"]
+        var mode: [str] = ["readonly", "primary", "replica", "drain"]
+        var ttl: [str] = ["30", "120", "300", "3600"]
+        var flag: [str] = ["true", "false", "true", "false"]
+        return "{\"env\":\"" + env[v & 3] + "\",\"host\":\"" + host[(v >> 2) & 3] + "\",\"port\":" + port[(v >> 4) & 3] + ",\"mode\":\"" + mode[(v >> 6) & 3] + "\",\"ttl\":" + ttl[(v >> 8) & 3] + ",\"tls\":" + flag[(v >> 10) & 3] + "}"
+    }
     var actions: [str] = ["Transfer", "Bayar", "Tarik", "Deposit"]
     var amounts: [str] = ["Rp 250rb", "Rp 1.5jt", "Rp 8jt", "Rp 25jt"]
     var targets: [str] = ["Server Prod", "Tim Desain", "Vendor Cloud", "Rekening Cadangan"]
     var channels: [str] = ["BI-FAST", "VA Mandiri", "QRIS Bisnis", "Transfer Bank"]
     var statuses: [str] = ["[TERVERIFIKASI]", "[MENUNGGU]", "[SELESAI]", "[DIJADWALKAN]"]
-    var v = code % 1024
-    if v < 0 { v = v + 1024 }
-    let i0 = v % 4
-    v = v / 4
-    let i1 = v % 4
-    v = v / 4
-    let i2 = v % 4
-    v = v / 4
-    let i3 = v % 4
-    v = v / 4
-    let i4 = v % 4
-    return actions[i0] + " " + amounts[i1] + " -> " + targets[i2] + " via " + channels[i3] + " " + statuses[i4]
+    var notes: [str] = ["ref#A1", "ref#B4", "ref#C9", "ref#D2"]
+    return actions[v & 3] + " " + amounts[(v >> 2) & 3] + " -> " + targets[(v >> 4) & 3] + " via " + channels[(v >> 6) & 3] + " " + statuses[(v >> 8) & 3] + " " + notes[(v >> 10) & 3]
 }
 
-fn honey_keystream(key: i64, nonce: i64, p2: [i64]) -> i64 {
-    var st = init_state(key + nonce * 99991)
-    var rots: [i64] = [16, 12, 8, 7]
-    st = semu_permute(st, 4, 2, rots, p2)
-    return st[0] % 1024
+fn honey_ks12(key: str, nonce: i64) -> i64 {
+    let h = semu_hash_bytes(str_to_bytes("HONEY|" + key + "|" + i64_to_str(nonce)), 4)
+    return (h[0] | (h[1] << 8)) & 4095
 }
 
-fn run_honey_demo(p2: [i64]) -> void {
+fn honey_encrypt(code: i64, key: str, nonce: i64) -> i64 {
+    return ((code & 4095) + honey_ks12(key, nonce)) & 4095
+}
+
+fn honey_decrypt(cipher: i64, key: str, nonce: i64, fmt: str) -> str {
+    let code = (cipher - honey_ks12(key, nonce)) & 4095
+    return dte_decode_fmt(code, fmt)
+}
+
+fn run_honey_demo() -> void {
     print("")
-    print("=== [4] SEMU-Honey: Honey Encryption + DTE Mirage ===")
-    let real_msg_code: i64 = 731 // Secret message in 0..1023
-    let real_key: i64 = 88192731
+    print("=== [4] SEMU-Honey: Rich Indonesian DTE Mirage (4096 spaces x 3 formats) ===")
     let nonce: i64 = 20261229
-
-    let ks_real = honey_keystream(real_key, nonce, p2)
-    let ciphertext = (real_msg_code + ks_real) % 1024
-    print("  Original : " + dte_decode(real_msg_code))
-    print("  Cipher   : <" + i64_to_str(ciphertext) + "> (space=1024 plausible messages)")
-
-    let dec_real = (ciphertext - honey_keystream(real_key, nonce, p2) + 1024) % 1024
-    print("  [TRUE KEY ] " + dte_decode(dec_real))
-
-    var wrong_keys: [i64] = [11111111, 22222222, 33333333, 44444444, 55555555]
-    for i in 0..len(wrong_keys) {
-        let dec_fake = (ciphertext - honey_keystream(wrong_keys[i], nonce, p2) + 1024) % 1024
-        print("  [WRONG #" + i64_to_str(i + 1) + "] " + dte_decode(dec_fake))
+    let key = "kopi-karawang"
+    var fmts: [str] = ["tx", "chat", "json"]
+    var codes: [i64] = [2731, 1522, 3190]
+    for fi in 0..len(fmts) {
+        let fmt = fmts[fi]
+        let c = codes[fi]
+        let ct = honey_encrypt(c, key, nonce)
+        print("  [" + fmt + "] TRUE   : " + honey_decrypt(ct, key, nonce, fmt))
+        print("  [" + fmt + "] WRONG1 : " + honey_decrypt(ct, "salah-123", nonce, fmt))
+        print("  [" + fmt + "] WRONG2 : " + honey_decrypt(ct, "tebakan-ai", nonce, fmt))
     }
 }
 
-fn main() -> i64 {
-    let p2 = make_pow2()
-    print("SEMU v0.1 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
+// ── Module 7: SEMU-Sign (WOTS+-style Hash-Based One-Time Signature) ──────────
+// Purely symmetric (hash chains of length 16 over 8 nibbles = 32-bit digest demo).
+// Note: Educational miniature WOTS (4-bit nibbles, 8 chains); real WOTS+ uses 256-bit
+// security & ~67 chains + checksum.
+
+fn hash_chain(x: [i64], steps: i64) -> [i64] {
+    var cur = x
+    for i in 0..steps {
+        cur = semu_hash_bytes(cur, 8)
+    }
+    return cur
+}
+
+fn wots_sk_elem(seed: str, idx: i64) -> [i64] {
+    return semu_hash_bytes(str_to_bytes("WOTS-SK|" + seed + "|" + i64_to_str(idx)), 8)
+}
+
+fn wots_pubkey_root(seed: str) -> str {
+    var combined: [i64] = []
+    for i in 0..8 {
+        let sk = wots_sk_elem(seed, i)
+        let pk = hash_chain(sk, 15)
+        for j in 0..8 { push(combined, pk[j]) }
+    }
+    return bytes_to_hex(semu_hash_bytes(combined, 16))
+}
+
+fn wots_sign_digest_nibbles(msg: str) -> [i64] {
+    let h = semu_hash_bytes(str_to_bytes(msg), 4)
+    var nibs: [i64] = []
+    for i in 0..4 {
+        push(nibs, (h[i] >> 4) & 15)
+        push(nibs, h[i] & 15)
+    }
+    return nibs
+}
+
+fn wots_sign(msg: str, seed: str) -> str {
+    let nibs = wots_sign_digest_nibbles(msg)
+    var out = ""
+    for i in 0..8 {
+        let sk = wots_sk_elem(seed, i)
+        let sig = hash_chain(sk, nibs[i])
+        if i > 0 { out = out + "." }
+        out = out + bytes_to_hex(sig)
+    }
+    return out
+}
+
+fn wots_verify(msg: str, sig_str: str, pub_root: str) -> i64 {
+    let parts = str_split(sig_str, ".")
+    if len(parts) != 8 { return 0 }
+    let nibs = wots_sign_digest_nibbles(msg)
+    var combined: [i64] = []
+    for i in 0..8 {
+        let sig_b = hex_to_bytes(parts[i])
+        if len(sig_b) != 8 { return 0 }
+        let pk = hash_chain(sig_b, 15 - nibs[i])
+        for j in 0..8 { push(combined, pk[j]) }
+    }
+    let got_root = bytes_to_hex(semu_hash_bytes(combined, 16))
+    if got_root == pub_root { return 1 }
+    return 0
+}
+
+fn run_aead_and_sign_demo() -> void {
+    print("")
+    print("=== [5] SEMU-AEAD: Duplex Sponge Encrypt/Decrypt (rate=32B, tag=128b) ===")
+    let nonce = semu_hash_bytes(str_to_bytes("nonce-demo-v2"), 8)
+    let msg = "Rahasia eksperimen SEMU v0.2 - pure Wang!"
+    let pkt = aead_encrypt(msg, "kunci-rahasia", nonce)
+    print("  Packet   : " + pkt)
+    print("  True key : " + aead_decrypt(pkt, "kunci-rahasia"))
+    print("  Wrong key: " + aead_decrypt(pkt, "kunci-salah"))
+    // Tamper last hex char of packet
+    let plen = str_len(pkt)
+    let last_c = str_sub(pkt, plen - 1, plen)
+    var flip = "0"
+    if last_c == "0" { flip = "1" }
+    let tampered = str_sub(pkt, 0, plen - 1) + flip
+    print("  Tampered : " + aead_decrypt(tampered, "kunci-rahasia"))
+
+    print("")
+    print("=== [6] SEMU-Sign: WOTS+-style Hash-Based One-Time Signature (mini) ===")
+    let pk_root = wots_pubkey_root("seed-demo-v2")
+    let doc = "Release SEMU v0.2 experimental lab"
+    let sig = wots_sign(doc, "seed-demo-v2")
+    print("  PubRoot  : " + pk_root)
+    print("  Sig[0..2]: " + str_sub(sig, 0, 33) + "...")
+    if wots_verify(doc, sig, pk_root) == 1 { print("  Verify OK: VALID") }
+    else { print("  Verify OK: REJECTED") }
+    if wots_verify(doc + "!", sig, pk_root) == 1 { print("  Tampered : VALID (BUG)") }
+    else { print("  Tampered : REJECTED") }
+}
+
+// ── CLI argument parsing ─────────────────────────────────────────────────────
+
+fn get_flag(flag: str, def_val: str) -> str {
+    let n = args_count()
+    var i: i64 = 1
+    while i < n {
+        let s = arg(i)
+        if s == flag && i + 1 < n { return arg(i + 1) }
+        i = i + 1
+    }
+    return def_val
+}
+
+fn str_to_simple_i64(s: str) -> i64 {
+    let n = str_len(s)
+    var out: i64 = 0
+    for i in 0..n {
+        let b = str_byte(s, i)
+        if b >= 48 && b <= 57 {
+            out = out * 10 + (b - 48)
+        }
+    }
+    return out
+}
+
+fn run_demo() -> i64 {
+    print("SEMU v0.2 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
 
-    print("=== [1] SEMU-Core Comparison (Red-Team: SAC / Monobit / AI Perceptron) ===")
-    var base_rots: [i64] = [16, 12, 8, 7]
-    let rounds_list_n: i64 = 3
+    print("=== [1] SEMU-Core Upgraded Red Team (SAC / Monobit / Chi2 / Diff / 2-Layer MLP) ===")
+    let base_rots = default_rots()
     var rounds_list: [i64] = [1, 2, 4]
-    for ri in 0..rounds_list_n {
+    for ri in 0..len(rounds_list) {
         let r = rounds_list[ri]
-        let _f0 = eval_red_team(0, r, base_rots, 48, p2, 1)
-        let _f1 = eval_red_team(1, r, base_rots, 48, p2, 1)
-        let _f2 = eval_red_team(2, r, base_rots, 48, p2, 1)
+        let _f0 = eval_red_team(0, r, base_rots, 160, 1)
+        let _f1 = eval_red_team(1, r, base_rots, 160, 1)
+        let _f2 = eval_red_team(2, r, base_rots, 160, 1)
         print("  ---")
     }
 
-    print("")
-    print("=== [2] SEMU-Forge: Blue-Team Rotation Evolution (Mode 2, r=1) ===")
-    var cand_r0: [i64] = [16, 13, 17, 11, 19, 15]
-    var cand_r1: [i64] = [12, 15, 9, 14, 10, 11]
-    var cand_r2: [i64] = [8, 7, 6, 5, 13, 7]
-    var cand_r3: [i64] = [7, 11, 13, 9, 3, 5]
-    var best_fit: i64 = 999999
-    var best_idx: i64 = 0
-    for ci in 0..len(cand_r0) {
-        var c_rots: [i64] = [cand_r0[ci], cand_r1[ci], cand_r2[ci], cand_r3[ci]]
-        let fit = eval_red_team(2, 1, c_rots, 16, p2, 0)
-        print("  cand#" + i64_to_str(ci) + " rot=(" + i64_to_str(cand_r0[ci]) + "," + i64_to_str(cand_r1[ci]) + "," + i64_to_str(cand_r2[ci]) + "," + i64_to_str(cand_r3[ci]) + ") -> fit=" + i64_to_str(fit))
-        if fit < best_fit {
-            best_fit = fit
-            best_idx = ci
-        }
-    }
-    var win_rots: [i64] = [cand_r0[best_idx], cand_r1[best_idx], cand_r2[best_idx], cand_r3[best_idx]]
-    print("  WINNER: cand#" + i64_to_str(best_idx) + " rot=(" + i64_to_str(win_rots[0]) + "," + i64_to_str(win_rots[1]) + "," + i64_to_str(win_rots[2]) + "," + i64_to_str(win_rots[3]) + ") fit=" + i64_to_str(best_fit))
-
+    let win_rots = run_forge_demo()
     run_beacon_demo()
-    run_honey_demo(p2)
+    run_honey_demo()
+    run_aead_and_sign_demo()
 
     print("")
-    print("=== [5] SEMU-512 Benchmark (4-round Mode 2, 64 bytes/perm) ===")
+    print("=== [7] SEMU-512 Benchmark (4-round Mode 2, 64 bytes/perm) ===")
     var bs = init_state(777)
-    let n_bench: i64 = 500
+    let n_bench: i64 = 50000
     let t0 = time_ms()
     for bi in 0..n_bench {
-        bs = semu_permute(bs, 4, 2, win_rots, p2)
+        bs = semu_permute(bs, 4, 2, win_rots)
     }
     let dt = time_ms() - t0
     var safe_dt = dt
@@ -444,17 +881,91 @@ fn main() -> i64 {
     let perms_s = (n_bench * 1000) / safe_dt
     let kbs = (perms_s * 64) / 1024
     print("  " + i64_to_str(n_bench) + " perms in " + i64_to_str(dt) + " ms -> " + i64_to_str(perms_s) + " perms/s (" + i64_to_str(kbs) + " KB/s) [digest0=" + i64_to_str(bs[0]) + "]")
-    var bs2 = init_state(777)
-    let n_bench2: i64 = 50000
-    let t1 = time_ms()
-    for bi2 in 0..n_bench2 {
-        bs2 = semu_permute(bs2, 4, 2, win_rots, p2)
-    }
-    let dt2 = time_ms() - t1
-    var safe_dt2 = dt2
-    if safe_dt2 <= 0 { safe_dt2 = 1 }
-    let perms_s2 = (n_bench2 * 1000) / safe_dt2
-    let kbs2 = (perms_s2 * 64) / 1024
-    print("  " + i64_to_str(n_bench2) + " perms in " + i64_to_str(dt2) + " ms -> " + i64_to_str(perms_s2) + " perms/s (" + i64_to_str(kbs2) + " KB/s) [digest0=" + i64_to_str(bs2[0]) + "]")
     return 0
+}
+
+fn print_help() -> void {
+    print("SEMU v0.2 - Experimental PQ & Anti-AI Mirage Lab (Pure Wang)")
+    print("WARNING: Research/educational prototype only. DO NOT use in production!")
+    print("")
+    print("Usage:")
+    print("  semu                                         Run full v0.2 lab demo")
+    print("  semu hash <text>                             256-bit SEMU-Sponge digest")
+    print("  semu enc <text> --key <pass> [--nonce <hex>] Duplex Sponge AEAD encrypt")
+    print("  semu dec <nonce:ct:tag> --key <pass>         Duplex Sponge AEAD decrypt")
+    print("  semu honey-enc <0..4095> --key <pass>        Encode Indonesian DTE code")
+    print("  semu honey-dec <ct> --key <pass> [--fmt tx|chat|json]")
+    print("  semu sign <text> --seed <pass>               Mini WOTS+ sign & print pubroot")
+    print("  semu verify <text> --sig <sig> --pk <root>   Verify mini WOTS+ signature")
+}
+
+fn main() -> i64 {
+    if args_count() < 2 {
+        return run_demo()
+    }
+    let cmd = arg(1)
+    if cmd == "demo" {
+        return run_demo()
+    }
+    if cmd == "help" || cmd == "--help" || cmd == "-h" {
+        print_help()
+        return 0
+    }
+    if cmd == "hash" && args_count() >= 3 {
+        print(semu_hash_hex(arg(2), 32))
+        return 0
+    }
+    if cmd == "enc" && args_count() >= 3 {
+        let msg = arg(2)
+        let key = get_flag("--key", "default-key")
+        let n_hex = get_flag("--nonce", "")
+        var nonce: [i64] = []
+        if str_len(n_hex) == 16 {
+            nonce = hex_to_bytes(n_hex)
+        } else {
+            nonce = semu_hash_bytes(str_to_bytes("NONCE|" + i64_to_str(time_ms()) + "|" + msg), 8)
+        }
+        print(aead_encrypt(msg, key, nonce))
+        return 0
+    }
+    if cmd == "dec" && args_count() >= 3 {
+        let key = get_flag("--key", "default-key")
+        print(aead_decrypt(arg(2), key))
+        return 0
+    }
+    if cmd == "honey-enc" && args_count() >= 3 {
+        let code = str_to_simple_i64(arg(2))
+        let key = get_flag("--key", "default-key")
+        let nonce = str_to_simple_i64(get_flag("--nonce", "20261229"))
+        print(i64_to_str(honey_encrypt(code, key, nonce)))
+        return 0
+    }
+    if cmd == "honey-dec" && args_count() >= 3 {
+        let ct = str_to_simple_i64(arg(2))
+        let key = get_flag("--key", "default-key")
+        let nonce = str_to_simple_i64(get_flag("--nonce", "20261229"))
+        let fmt = get_flag("--fmt", "tx")
+        print(honey_decrypt(ct, key, nonce, fmt))
+        return 0
+    }
+    if cmd == "sign" && args_count() >= 3 {
+        let msg = arg(2)
+        let seed = get_flag("--seed", "default-seed")
+        print("pk=" + wots_pubkey_root(seed))
+        print("sig=" + wots_sign(msg, seed))
+        return 0
+    }
+    if cmd == "verify" && args_count() >= 3 {
+        let msg = arg(2)
+        let sig = get_flag("--sig", "")
+        let pk = get_flag("--pk", "")
+        if wots_verify(msg, sig, pk) == 1 {
+            print("VALID")
+            return 0
+        }
+        print("INVALID")
+        return 1
+    }
+    print_help()
+    return 1
 }
