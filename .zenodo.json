@@ -1,0 +1,31 @@
+{
+  "title": "SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers",
+  "description": "An open-source experimental cryptography and cyber-deception laboratory implemented in 100% pure Wang (.wg) with zero external runtime dependencies. Introduces and empirically evaluates three composed mechanisms—SILUMAN (triple-truth plausible-deniability vault), FATAMORGANA (deterministic cross-modal alternate-universe generator), and CERMIN (suspicion-inverting decoys against automated entropy/regex secret rankers)—and documents a real self-cancelling padding bug caught by independent chi-square testing.",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "creators": [
+    {
+      "name": "Zulkarnaen, Ahmad",
+      "affiliation": "Independent Researcher (KarawangDev)"
+    }
+  ],
+  "keywords": [
+    "honey encryption",
+    "cyber deception",
+    "plausible deniability",
+    "post-quantum cryptography",
+    "adversarial decoys",
+    "secret scanning",
+    "WebAssembly",
+    "Wang language"
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "relation": "isSupplementTo",
+      "identifier": "https://github.com/madnaen/semu",
+      "scheme": "url"
+    }
+  ]
+}

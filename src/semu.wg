@@ -1,4 +1,4 @@
-// SEMU v0.3 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
+// SEMU v0.3.1 - Experimental Post-Quantum & Anti-AI Mirage Cryptography Lab
 // Written in 100% pure Wang (.wg) — zero external dependencies.
 //
 // WARNING: EXPERIMENTAL RESEARCH CODE ONLY.
@@ -882,7 +882,7 @@ fn siluman_seal_slot(msg: str, key: str, nonce: [i64], slot_id: i64) -> [i64] {
     push(plain, mlen)
     for i in 0..31 {
         if i < mlen { push(plain, raw[i] & 255) }
-        else { push(plain, (s[(i + 8) & 15] ^ (i * 37)) & 255) }
+        else { push(plain, 0) }
     }
     var out: [i64] = []
     for j in 0..32 {
@@ -1089,7 +1089,7 @@ fn run_v3_demo() -> void {
 }
 
 fn run_demo() -> i64 {
-    print("SEMU v0.3 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
+    print("SEMU v0.3.1 - Experimental Post-Quantum & Anti-AI Mirage Lab (Pure Wang)")
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
 
@@ -1131,7 +1131,7 @@ fn run_demo() -> i64 {
 
 fn run_ui() -> i64 {
     print("+------------------------------------------------------------+")
-    print("|  SEMU v0.3 - Experimental Cryptography Lab (Pure Wang)     |")
+    print("|  SEMU v0.3.1 - Experimental Cryptography Lab (Pure Wang)   |")
     print("|  WARNING: Research/learning only. DO NOT use in production |")
     print("+------------------------------------------------------------+")
     var last_pkt = ""
@@ -1272,7 +1272,7 @@ fn run_ui() -> i64 {
 }
 
 fn print_help() -> void {
-    print("SEMU v0.3 - Experimental PQ & Anti-AI Mirage Lab (Pure Wang)")
+    print("SEMU v0.3.1 - Experimental PQ & Anti-AI Mirage Lab (Pure Wang)")
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
     print("Usage:")
