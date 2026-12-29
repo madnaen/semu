@@ -1,6 +1,11 @@
 # SEMU
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25745696.svg)](https://doi.org/10.5281/zenodo.25745696)
+[![Preprint](https://img.shields.io/badge/preprint-KarawangDev%20Journal-047857)](https://journal.karawangdev.com/)
+
 Experimental post-quantum & anti-AI mirage cryptography lab written in 100% pure [Wang](https://github.com/karawangdev/wang) (`.wg`) — zero external dependencies, zero C compiler required. Compiles identically across **native ARM64 zero-cc** (`46 KB` code, `~64 KB` binary), **WebAssembly** (`44 KB` `.wasm`), and **`wangc`** (`cc -O3`).
+
+**Preprint (v0.3.1):** *SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers* — DOI: [`10.5281/zenodo.25745696`](https://doi.org/10.5281/zenodo.25745696) | [KarawangDev Journal](https://journal.karawangdev.com/)
 
 > **WARNING: Experimental research & learning lab only.**
 > **DO NOT** use `SEMU` to protect real passwords, API keys, personal data, production systems, or financial transactions. For real security, use audited standards such as AES-256-GCM, ChaCha20-Poly1305, Argon2id, Ed25519, ML-KEM, ML-DSA, or SLH-DSA.
