@@ -1,28 +1,25 @@
-#set page(paper: "us-letter", margin: (x: 0.82in, y: 0.72in), numbering: "1")
-#set text(font: "New Computer Modern", size: 9.2pt)
-#set par(justify: true, leading: 0.56em, spacing: 0.72em)
-#set heading(numbering: "1.")
+#import "karawangdev-paper.typ": karawangdev_paper
 
-#align(center)[
-  #text(size: 16pt, weight: "bold")[
-    SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers
-  ]
-  #v(0.7em)
-  #text(size: 10.5pt)[Ahmad Zulkarnaen] \
-  #text(size: 9pt, fill: luma(80))[Independent Researcher (KarawangDev) · `madnaen/semu` · December 29, 2026] \
-  #text(size: 8.5pt, fill: luma(95))[Preprint v0.3.1 · Artifact: `https://github.com/madnaen/semu` (MIT License)]
-]
+#show: karawangdev_paper.with(
+  title: "SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers",
+  authors: ("Ahmad Zulkarnaen",),
+  affiliation: "Independent Researcher (KarawangDev)",
+  date: "2026-12-29",
+  version: "Preprint v0.3.1",
+  repo_url: "https://github.com/madnaen/semu",
+  doi: "Pending Zenodo upload",
+  license: "MIT",
+  abstract: [
+    Classic Honey Encryption (Juels & Ristenpart, 2014) prevents brute-force verification on single low-entropy ciphertexts by mapping wrong keys to plausible decoy messages. However, real-world automated attackers rarely inspect a single message in isolation: they check _cross-document consistency_ across related records and apply _automated suspicion ranking_ (Shannon entropy, regex secret patterns, or LLM scoring) to bubble likely real secrets to the top.
 
-#v(0.8em)
-#rect(width: 100%, stroke: 0.5pt + luma(160), inset: 10pt, fill: luma(248))[
-  #strong[Abstract.] Classic Honey Encryption (Juels & Ristenpart, 2014) prevents brute-force verification on single low-entropy ciphertexts by mapping wrong keys to plausible decoy messages. However, real-world automated attackers rarely inspect a single message in isolation: they check _cross-document consistency_ across related records and apply _automated suspicion ranking_ (Shannon entropy, regex secret patterns, or LLM scoring) to bubble likely real secrets to the top.
+    We present *SEMU v0.3.1*, an open-source, experimental cryptography and cyber-deception laboratory implemented in pure Wang (`.wg`) with zero external runtime dependencies (compiling identically to a 64 KB zero-C-compiler ARM64 binary, a 44 KB WebAssembly module, and C-transpiled native code). SEMU explores three composed mechanisms atop a 512-bit duplex sponge (`SEMU-Core`): *(1) SILUMAN*, a fixed-length, zero-delimiter 128-byte triple-truth vault hiding three distinct plaintexts under independent keys; *(2) FATAMORGANA*, a deterministic cross-modal alternate-universe generator that maps any wrong key to three internally consistent records (chat, reply, and JSON calendar) without runtime LLMs; and *(3) CERMIN*, a suspicion-inverting decoy generator designed to outscore ordinary secrets under automated secret-ranking scanners.
 
-  We present *SEMU v0.3.1*, an open-source, experimental cryptography and cyber-deception laboratory implemented in pure Wang (`.wg`) with zero external runtime dependencies (compiling identically to a 64 KB zero-C-compiler ARM64 binary, a 44 KB WebAssembly module, and C-transpiled native code). SEMU explores three composed mechanisms atop a 512-bit duplex sponge (`SEMU-Core`): *(1) SILUMAN*, a fixed-length, zero-delimiter 128-byte triple-truth vault hiding three distinct plaintexts under independent keys; *(2) FATAMORGANA*, a deterministic cross-modal alternate-universe generator that maps any wrong key to three internally consistent records (chat, reply, and JSON calendar) without runtime LLMs; and *(3) CERMIN*, a suspicion-inverting decoy generator designed to outscore ordinary secrets under automated secret-ranking scanners.
-
-  We evaluate SEMU independently using reproducible Python harnesses against entropy, regex, and combined rankers over 300 wrong keys per secret class, alongside statistical randomness and cross-document consistency tests. Under both Shannon entropy and combined entropy+regex ranking, *CERMIN* achieves *MRR = 0.00332* (*Recall\@1 = 0%*, *Recall\@10 = 0%*, worst-possible rank 301/301), even against a realistic `sk_live_` API-key payload. Under regex-only ranking, the API key ties all 300 decoys (expected rank 151/301, *MRR = 0.00662*). *FATAMORGANA* achieves *400/400 (100%)* cross-document entity consistency across distinct wrong keys (381 unique worlds over a 3,072-world discrete space). Finally, independent byte-level chi-square testing caught and fixed a real *self-cancelling padding bug* in `SILUMAN` v0.3.0 (`chi²(df=255)` improved from `415.8` to `271.0`, `7.962` bits/byte). We explicitly frame SEMU as an educational and black-box deception prototype—_not_ a replacement for audited production cryptography.
-]
-
-#v(0.5em)
+    We evaluate SEMU independently using reproducible Python harnesses against entropy, regex, and combined rankers over 300 wrong keys per secret class, alongside statistical randomness and cross-document consistency tests. Under both Shannon entropy and combined entropy+regex ranking, *CERMIN* achieves *MRR = 0.00332* (*Recall\@1 = 0%*, *Recall\@10 = 0%*, worst-possible rank 301/301), even against a realistic `sk_live_` API-key payload. Under regex-only ranking, the API key ties all 300 decoys (expected rank 151/301, *MRR = 0.00662*). *FATAMORGANA* achieves *400/400 (100%)* cross-document entity consistency across distinct wrong keys (381 unique worlds over a 3,072-world discrete space). Finally, independent byte-level chi-square testing caught and fixed a real *self-cancelling padding bug* in `SILUMAN` v0.3.0 (`chi²(df=255)` improved from `415.8` to `271.0`, `7.962` bits/byte). We explicitly frame SEMU as an educational and black-box deception prototype, _not_ a replacement for audited production cryptography.
+  ],
+  disclaimer: [
+    *Experimental research & educational prototype only.* SEMU must *not* be used to protect real passwords, API tokens, personal data, or financial systems. Production deployments should use audited standards (AES-256-GCM, ChaCha20-Poly1305, Argon2id, Ed25519, ML-KEM, ML-DSA, or SLH-DSA).
+  ],
+)
 
 = Introduction
 
@@ -37,8 +34,6 @@ Traditional authenticated encryption (AEAD) emits explicit authentication failur
 - *Three-backend pure-Wang implementation:* Identical outputs across zero-CC native ARM64 (`46.7 KB` code), WebAssembly (`44.8 KB` `.wasm`), and `wangc` (`cc -O3`), demonstrating that complex cyber-deception prototypes require zero external runtimes.
 - *SILUMAN, FATAMORGANA, and CERMIN:* Concrete, testable constructions for triple-truth plausible deniability, deterministic cross-modal alternate universes (zero runtime LLM cost), and suspicion-inverting decoys.
 - *Honest independent evaluation & bug discovery:* Reproducible evaluation against independent entropy, regex, and combined scanners (including a high-entropy real API-key stress test), explicit combinatorial-space accounting, and a case study of a real self-cancelling padding flaw caught by chi-square testing.
-
-#text(weight: "bold", fill: rgb("#8a1c1c"))[Safety Disclaimer.] SEMU is strictly an experimental research and educational prototype. It must *not* be used to protect real passwords, API tokens, personal data, or financial systems. Production deployments should use audited standards (AES-256-GCM, ChaCha20-Poly1305, Argon2id, Ed25519, ML-KEM, ML-DSA, or SLH-DSA).
 
 = Related Work
 
