@@ -881,6 +881,83 @@ fn run_demo() -> i64 {
     let perms_s = (n_bench * 1000) / safe_dt
     let kbs = (perms_s * 64) / 1024
     print("  " + i64_to_str(n_bench) + " perms in " + i64_to_str(dt) + " ms -> " + i64_to_str(perms_s) + " perms/s (" + i64_to_str(kbs) + " KB/s) [digest0=" + i64_to_str(bs[0]) + "]")
+    print("")
+    print("Tip: jalankan 'semu ui' buat menu interaktif yang gampang dipakai.")
+    return 0
+}
+
+fn run_ui() -> i64 {
+    print("+------------------------------------------------------------+")
+    print("|  SEMU v0.2 - Lab Kriptografi Eksperimen (Pure Wang)        |")
+    print("|  PERINGATAN: Hanya untuk belajar, JANGAN untuk data asli!  |")
+    print("+------------------------------------------------------------+")
+    var running: i64 = 1
+    while running == 1 {
+        print("")
+        print("Pilih menu:")
+        print("  [1] Hash 256-bit (acak sidik jari teks)")
+        print("  [2] Enkripsi pesan (AEAD)")
+        print("  [3] Dekripsi pesan (AEAD)")
+        print("  [4] Honey Mirage (kunci salah = pesan palsu masuk akal)")
+        print("  [5] Buat tanda tangan anti-kuantum mini (Sign)")
+        print("  [6] Cek tanda tangan (Verify)")
+        print("  [7] Jalankan semua demo & benchmark")
+        print("  [0] Keluar")
+        let choice = input("> ")
+        if choice == "" || choice == "0" || choice == "q" {
+            print("Selesai.")
+            running = 0
+        } else if choice == "1" {
+            let txt = input("Teks yang mau di-hash: ")
+            print("Hasil hash: " + semu_hash_hex(txt, 32))
+        } else if choice == "2" {
+            let msg = input("Pesan rahasia: ")
+            let key = input("Kunci rahasia: ")
+            let nonce = semu_hash_bytes(str_to_bytes("NONCE|" + i64_to_str(time_ms()) + "|" + msg), 8)
+            print("")
+            print("Paket terenkripsi (simpan semua teks ini):")
+            print(aead_encrypt(msg, key, nonce))
+        } else if choice == "3" {
+            let pkt = input("Tempel paket (nonce:ct:tag): ")
+            let key = input("Kunci rahasia: ")
+            print("Hasil dekripsi: " + aead_decrypt(pkt, key))
+        } else if choice == "4" {
+            let fmt_raw = input("Format mirage (tx / chat / json) [tx]: ")
+            var fmt = fmt_raw
+            if fmt != "chat" && fmt != "json" { fmt = "tx" }
+            let code_s = input("Kode pesan 0..4095 [2047]: ")
+            var code = str_to_simple_i64(code_s)
+            if code_s == "" { code = 2047 }
+            code = code & 4095
+            let real_key = input("Kunci asli: ")
+            let ct = honey_encrypt(code, real_key, 20261229)
+            print("")
+            print("Pesan asli  : " + dte_decode_fmt(code, fmt))
+            print("Ciphertext  : " + i64_to_str(ct))
+            print("[KUNCI ASLI]: " + honey_decrypt(ct, real_key, 20261229, fmt))
+            let guess = input("Coba masukkan kunci tebakan (salah juga boleh): ")
+            print("[TEBAKAN]   : " + honey_decrypt(ct, guess, 20261229, fmt))
+        } else if choice == "5" {
+            let msg = input("Pesan/dokumen yang mau ditandatangani: ")
+            let seed = input("Seed rahasia (pakai sekali saja): ")
+            print("")
+            print("pk =" + wots_pubkey_root(seed))
+            print("sig=" + wots_sign(msg, seed))
+        } else if choice == "6" {
+            let msg = input("Pesan/dokumen asli: ")
+            let pk = input("Tempel pk : ")
+            let sig = input("Tempel sig: ")
+            if wots_verify(msg, sig, pk) == 1 {
+                print("Status: VALID (pesan & tanda tangan cocok!)")
+            } else {
+                print("Status: INVALID (pesan berubah atau tanda tangan salah!)")
+            }
+        } else if choice == "7" {
+            let _rc = run_demo()
+        } else {
+            print("Pilihan tidak dikenal. Ketik angka 0..7.")
+        }
+    }
     return 0
 }
 
@@ -889,6 +966,7 @@ fn print_help() -> void {
     print("WARNING: Research/educational prototype only. DO NOT use in production!")
     print("")
     print("Usage:")
+    print("  semu ui                                      Interactive terminal menu (paling gampang!)")
     print("  semu                                         Run full v0.2 lab demo")
     print("  semu hash <text>                             256-bit SEMU-Sponge digest")
     print("  semu enc <text> --key <pass> [--nonce <hex>] Duplex Sponge AEAD encrypt")
@@ -904,6 +982,9 @@ fn main() -> i64 {
         return run_demo()
     }
     let cmd = arg(1)
+    if cmd == "ui" || cmd == "menu" {
+        return run_ui()
+    }
     if cmd == "demo" {
         return run_demo()
     }

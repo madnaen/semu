@@ -34,12 +34,18 @@ Experimental post-quantum & anti-AI mirage cryptography lab written in 100% pure
 Requires `wang_ir` / `wangc` built from [`karawangdev/wang`](https://github.com/karawangdev/wang) (`nekat` @ `bb6ee98`+ with native bitwise ops).
 
 ```bash
-# Build native ARM64 zero-cc binary (~33 KB code)
+# Build native ARM64 zero-cc binary (~35 KB code)
 wang_ir src/semu.wg -o semu
 codesign --force --sign - semu   # macOS ARM64
 
+# Build WebAssembly (.wasm, ~32 KB)
+wang_ir src/semu.wg --target=wasm -o semu.wasm
+
 # Or build via wangc (cc -O3, bit-exact parity)
 wangc build src/semu.wg -o semu
+
+# Easiest way to use: interactive terminal menu
+./semu ui
 
 # Run full v0.2 lab demo
 ./semu
@@ -103,15 +109,17 @@ wangc build src/semu.wg -o semu
 | Version / Compiler | Throughput |
 |---|---:|
 | `v0.1` (`wang_ir` ARM64, algebraic XOR) | `33,333 perms/s` (`2.03 MB/s`) |
-| `v0.2` (`wang_ir` ARM64 zero-cc, native bitwise) | **`1,515,151 perms/s` (`92.5 MB/s`)** |
-| `v0.2` (`wangc` `cc -O3`, native bitwise) | **`1,612,903 perms/s` (`98.4 MB/s`)** |
+| `v0.2` (`wang_ir` WASM in Node.js, `32 KB`) | **`510,204 perms/s` (`31.1 MB/s`)** |
+| `v0.2` (`wang_ir` ARM64 zero-cc, native bitwise) | **`943,396 – 1,515,151 perms/s` (`57.6 – 92.5 MB/s`)** |
+| `v0.2` (`wangc` `cc -O3`, native bitwise) | **`1,612,903 – 4,545,454 perms/s` (`98.4 – 277.4 MB/s`)** |
 
 ## Honest Caveats
 
 - All statistical tests here are small educational probes (`160` trials) — passing them does **not** prove cryptographic security against real differential/linear/algebraic cryptanalysis.
 - `SEMU-Sign` is a miniature WOTS demo without checksum chains or full 256-bit parameters; signing two different messages with the same seed would leak the private chain keys.
 - `SEMU-AEAD` does not use a CSPRNG for default nonces (it hashes `time_ms() + msg`), so pass an explicit unique `--nonce <16-hex>` when experimenting with repeatability.
-- `SEMU v0.2` compiles cleanly on both `wang_ir` (ARM64) and `wangc` (`cc -O3`) with **0 output diffs**; the `wang_ir` WASM backend does not yet support `__rt_strbyte`.
+- `SEMU v0.2` compiles and runs cleanly across **all 3 backends** — `wang_ir` ARM64 zero-cc, `wang_ir` WebAssembly (`32 KB`), and `wangc` (`cc -O3`) — with **0 output diffs**.
+- In standalone headless `.wasm`, `args_count()`, `arg()`, and `input()` are stubbed to `0`/`""` (so `.wasm` runs the full demo automatically; use `semu ui` on native ARM64/`wangc` for the interactive menu).
 
 ## License
 
