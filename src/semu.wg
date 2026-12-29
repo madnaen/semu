@@ -15,62 +15,28 @@
 // and guarantees bit-exact parity across wangc, wang_ir ARM64, WASM, and x86_64.
 
 fn m32(x: i64) -> i64 {
-    let r = x % 4294967296
-    if r < 0 { return r + 4294967296 }
-    return r
+    return x & 4294967295
 }
 
 fn add32(a: i64, b: i64) -> i64 {
-    return m32(a + b)
+    return (a + b) & 4294967295
 }
 
 fn rotl32(x: i64, r: i64, p2: [i64]) -> i64 {
-    let v = m32(x)
-    let sh = r % 32
+    let v = x & 4294967295
+    let sh = r & 31
     if sh == 0 { return v }
-    let lo = v / p2[32 - sh]
-    let hi = (v % p2[32 - sh]) * p2[sh]
-    return hi + lo
+    return ((v << sh) | (v >> (32 - sh))) & 4294967295
 }
 
-// Pure algebraic XOR over {0,1}: a ^ b = a + b - 2*a*b (zero branches, zero tables!)
+// Native 32-bit XOR using Wang's bitwise operator (^)
 fn xor32(a: i64, b: i64) -> i64 {
-    var x = m32(a)
-    var y = m32(b)
-    var out: i64 = 0
-    var p: i64 = 1
-    for i in 0..32 {
-        let bx = x % 2
-        let by = y % 2
-        let bz = bx + by - 2 * bx * by
-        out = out + bz * p
-        x = x / 2
-        y = y / 2
-        p = p * 2
-    }
-    return out
+    return (a ^ b) & 4294967295
 }
 
 // Keccak-style nonlinear cellular automaton row step: chi(a, b, c) = a ^ ((~b) & c)
 fn chi32(a: i64, b: i64, c: i64) -> i64 {
-    var xa = m32(a)
-    var xb = m32(b)
-    var xc = m32(c)
-    var out: i64 = 0
-    var p: i64 = 1
-    for i in 0..32 {
-        let ba = xa % 2
-        let bb = xb % 2
-        let bc = xc % 2
-        let bn = (1 - bb) * bc
-        let bz = ba + bn - 2 * ba * bn
-        out = out + bz * p
-        xa = xa / 2
-        xb = xb / 2
-        xc = xc / 2
-        p = p * 2
-    }
-    return out
+    return (a ^ ((~b) & c)) & 4294967295
 }
 
 // Non-abelian Tropical semiring inspired twist: mixes min(a,b) and (a+b) mod 2^32
@@ -93,17 +59,17 @@ fn trop_twist(a: i64, b: i64) -> i64 {
 }
 
 fn popcount32(x: i64) -> i64 {
-    var v = m32(x)
+    var v = x & 4294967295
     var c: i64 = 0
-    for i in 0..32 {
-        c = c + (v % 2)
-        v = v / 2
+    while v != 0 {
+        v = v & (v - 1)
+        c = c + 1
     }
     return c
 }
 
 fn get_bit32(x: i64, b: i64, p2: [i64]) -> i64 {
-    return (m32(x) / p2[b % 32]) % 2
+    return (x >> (b & 31)) & 1
 }
 
 fn make_pow2() -> [i64] {
@@ -478,5 +444,17 @@ fn main() -> i64 {
     let perms_s = (n_bench * 1000) / safe_dt
     let kbs = (perms_s * 64) / 1024
     print("  " + i64_to_str(n_bench) + " perms in " + i64_to_str(dt) + " ms -> " + i64_to_str(perms_s) + " perms/s (" + i64_to_str(kbs) + " KB/s) [digest0=" + i64_to_str(bs[0]) + "]")
+    var bs2 = init_state(777)
+    let n_bench2: i64 = 50000
+    let t1 = time_ms()
+    for bi2 in 0..n_bench2 {
+        bs2 = semu_permute(bs2, 4, 2, win_rots, p2)
+    }
+    let dt2 = time_ms() - t1
+    var safe_dt2 = dt2
+    if safe_dt2 <= 0 { safe_dt2 = 1 }
+    let perms_s2 = (n_bench2 * 1000) / safe_dt2
+    let kbs2 = (perms_s2 * 64) / 1024
+    print("  " + i64_to_str(n_bench2) + " perms in " + i64_to_str(dt2) + " ms -> " + i64_to_str(perms_s2) + " perms/s (" + i64_to_str(kbs2) + " KB/s) [digest0=" + i64_to_str(bs2[0]) + "]")
     return 0
 }
