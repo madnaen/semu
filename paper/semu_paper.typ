@@ -1,14 +1,17 @@
-#import "karawangdev-paper.typ": karawangdev_paper
+#import "karawangdev-paper.typ": karawangdev_paper, kd_table, kd_bib
 
 #show: karawangdev_paper.with(
   title: "SEMU: Deterministic Cross-Modal Honey Universes, Triple-Truth Vaults, and Suspicion-Inverting Decoys Against Automated Secret-Ranking Attackers",
   authors: ("Ahmad Zulkarnaen",),
   affiliation: "Independent Researcher (KarawangDev)",
+  author_url: "https://naen.me",
   date: "2026-12-29",
   version: "Preprint v0.3.1",
   repo_url: "https://github.com/madnaen/semu",
   doi: "Pending Zenodo upload",
   license: "MIT",
+  paper: "a4",
+  keywords: ("honey encryption", "cyber deception", "plausible deniability", "post-quantum cryptography", "adversarial decoys", "WebAssembly"),
   abstract: [
     Classic Honey Encryption (Juels & Ristenpart, 2014) prevents brute-force verification on single low-entropy ciphertexts by mapping wrong keys to plausible decoy messages. However, real-world automated attackers rarely inspect a single message in isolation: they check _cross-document consistency_ across related records and apply _automated suspicion ranking_ (Shannon entropy, regex secret patterns, or LLM scoring) to bubble likely real secrets to the top.
 
@@ -93,13 +96,11 @@ All experiments were executed reproducibly against the compiled zero-CC ARM64 bi
 
 `SEMU-Core` was probed over 160 trials per configuration against a Murmur3/SplitMix32 reference PRNG using Strict Avalanche Criterion (SAC, ideal `50.0%`), monobit bias (ideal `50.0%`), 16-bucket chi-square uniformity, single-bit differential probe (ideal `0.0%`), and a 2-layer integer MLP distinguisher (`8 → 6 hard-tanh → 1`, ideal `50.0%`).
 
-#block(breakable: false)[
-#table(
-  columns: (1.5fr, 0.7fr, 0.9fr, 0.9fr, 0.8fr, 0.9fr, 0.9fr, 0.7fr),
+#kd_table(
+  (1.5fr, 0.7fr, 0.9fr, 0.9fr, 0.8fr, 0.9fr, 0.9fr, 0.7fr),
   align: (left, center, right, right, right, right, right, right),
-  stroke: 0.4pt + luma(160),
-  inset: 4.5pt,
-  [*Variant*], [*Rounds*], [*SAC*], [*Ones*], [*$chi^2$*], [*Diff*], [*MLP*], [*Fit*],
+  caption: [`SEMU-Core` Red-Team evaluation (160 trials per config vs. Murmur3/SplitMix32 baseline).],
+  ([Variant], [Rounds], [SAC], [Ones], [$chi^2$], [Diff], [MLP], [Fit]),
   [`ARX`], [1], [38.9%], [50.2%], [9.4], [32.5%], [53.1%], [735],
   [`ARX+chi`], [1], [45.3%], [50.3%], [23.6], [18.8%], [51.2%], [376],
   [`ARX+chi+Trop`], [1], [46.7%], [50.0%], [23.6], [18.8%], [55.0%], [404],
@@ -110,20 +111,17 @@ All experiments were executed reproducibly against the compiled zero-CC ARM64 bi
   [`ARX+chi`], [4], [49.8%], [49.8%], [10.8], [2.5%], [51.8%], [79],
   [`ARX+chi+Trop`], [4], [50.1%], [50.1%], [16.6], [5.6%], [50.0%], [64],
 )
-]
 Lower fitness indicates smaller deviation from ideal randomness. In 4-generation evolutionary search (`SEMU-Forge`, Mode 2, `r = 1`), mutating the ARX rotation tuple reduced fitness from `365` (`rot=(16,12,8,7)`) to `217` (`rot=(13,6,8,9)`).
 
 == `CERMIN` vs. Independent Secret Scanners (`N = 300` Wrong Keys)
 
 To avoid circular self-evaluation, we scored `CERMIN` outputs from `semu siluman-open` using three *independent* scanners implemented in `paper/bench_real.py`: (1) Shannon entropy (bits/char), (2) a 6-pattern regex scanner covering `sk_live_`, `ghp_`, `AKIA`, `xoxb-`, secret-key JSON assignments, and sensitive environment keywords, and (3) a combined ranker (`entropy + 2.5 × regex_hits`). We tested three classes of real secret: a low-entropy note (`"Buy bread tomorrow"`), a natural chat secret (`"Meet Maya at station at 9 PM"`), and a *realistic high-entropy API key JSON payload* (`{"env":"prod","api_key":"sk_live_9fA3kP2xQ7mR8zL1"}`).
 
-#block(breakable: false)[
-#table(
-  columns: (1.5fr, 1.0fr, 0.9fr, 1.1fr, 1.0fr, 0.9fr, 0.9fr),
+#kd_table(
+  (1.5fr, 1.0fr, 0.9fr, 1.1fr, 1.0fr, 0.9fr, 0.9fr),
   align: (left, left, right, right, right, right, right),
-  stroke: 0.4pt + luma(160),
-  inset: 4.5pt,
-  [*Real Secret*], [*Scanner*], [*Real*], [*Decoy Mean*], [*Exp. Rank*], [*MRR*], [*R\@10*],
+  caption: [`CERMIN` bait ranking against independent scanners over 300 wrong keys per secret class.],
+  ([Real Secret], [Scanner], [Real], [Decoy Mean], [Exp. Rank], [MRR], [R\@10]),
   [Low-entropy note], [Entropy], [3.530], [4.992], [301.0 / 301], [0.00332], [0%],
   [Low-entropy note], [Regex], [0], [3.000], [301.0 / 301], [0.00332], [0%],
   [Low-entropy note], [Combined], [3.530], [12.492], [301.0 / 301], [0.00332], [0%],
@@ -134,7 +132,6 @@ To avoid circular self-evaluation, we scored `CERMIN` outputs from `semu siluman
   [Real API key JSON], [Regex], [3], [3.000], [151.0 / 301], [0.00662], [0%],
   [Real API key JSON], [Combined], [12.265], [12.492], [301.0 / 301], [0.00332], [0%],
 )
-]
 
 *Interpretation.* Under entropy and combined ranking, all 300 decoys strictly outscored even the high-entropy `sk_live_` API-key JSON (`4.765 < min decoy 4.815`), pinning `Recall@1` and `Recall@10` to `0%`. Under regex-only scoring, the API key matched the same 3 rule classes as the decoys, yielding a 301-way tie (expected midpoint rank `151.0/301`). In practice, an attacker adding deduplication or template-fingerprint filters in a white-box setting would immediately neutralize these fixed-template baits.
 
@@ -147,12 +144,11 @@ To avoid circular self-evaluation, we scored `CERMIN` outputs from `semu siluman
 
 Switching `SEMU-Core` from algebraic bit-by-bit XOR (`v0.1`, `2.03 MB/s`) to native Wang bitwise operators yielded a *28×–48×* speedup on zero-CC ARM64 while maintaining *bit-exact 3-way parity* (`ARM64 == WASM == wangc`):
 
-#table(
-  columns: (2.3fr, 1.5fr, 1.0fr),
+#kd_table(
+  (2.3fr, 1.5fr, 1.0fr),
   align: (left, right, right),
-  stroke: 0.4pt + luma(160),
-  inset: 5pt,
-  [*Build Target (4-round Mode 2, 50k perms)*], [*Throughput*], [*Artifact Size*],
+  caption: [Multi-backend throughput and artifact sizes (4-round Mode 2, 50,000 permutations).],
+  ([Build Target], [Throughput], [Artifact Size]),
   [`v0.1` (`wang_ir` ARM64, algebraic XOR)], [33,333 perms/s (2.03 MB/s)], [22 KB code],
   [`v0.3` (`wang_ir` WASM, Node.js)], [526,315 perms/s (32.1 MB/s)], [44.8 KB `.wasm`],
   [`v0.3` (`wang_ir` ARM64 zero-CC)], [943,396 – 1,562,500 perms/s], [46.7 KB code],
@@ -163,13 +159,12 @@ Switching `SEMU-Core` from algebraic bit-by-bit XOR (`v0.1`, `2.03 MB/s`) to nat
 
 To strengthen SEMU toward peer-reviewed venues (e.g., IACR ePrint or cyber-deception workshops), future work should: (1) evaluate *CERMIN* against *real open-weight LLMs* (e.g., Qwen/Llama/Gemma) and production secret scanners (`gitleaks`, `trufflehog`) across realistic corpora; (2) expand *FATAMORGANA* to compositional grammars exceeding $2^64$ unique worlds; (3) replace `SILUMAN`'s tag-fallback decryption with a true invertible DTE over variable-length text; and (4) formalize security reductions and side-channel measurements.
 
-= Bibliography
+= References
 
-#set text(size: 9pt)
-#list(marker: none, indent: 0pt,
-  [ `[1]` A. Juels and T. Ristenpart. _Honey Encryption: Security Beyond the Brute-Force Bound._ EUROCRYPT 2014. ],
-  [ `[2]` A. Juels and R. L. Rivest. _Honeywords: Making Password-Cracking Detectable._ ACM CCS 2013. ],
-  [ `[3]` Firza and Barmawi. _Increasing Plaintext Indistinguishability in Honey Encryption using Context Relation-based Decoy Chat Message._ 2026. ],
-  [ `[4]` Prinos et al. _Honeyquest for LLMs: Rethinking Cyber Deception for AI Attackers._ arXiv preprint, 2026. ],
-  [ `[5]` _Honey for the Agent: Cyber Deception and Behavioral Fingerprinting of LLM-Based Attackers._ Workshop on Active Defense and Deception, 2026. ],
-)
+#kd_bib((
+  [A. Juels and T. Ristenpart. _Honey Encryption: Security Beyond the Brute-Force Bound._ EUROCRYPT 2014.],
+  [A. Juels and R. L. Rivest. _Honeywords: Making Password-Cracking Detectable._ ACM CCS 2013.],
+  [Firza and Barmawi. _Increasing Plaintext Indistinguishability in Honey Encryption using Context Relation-based Decoy Chat Message._ 2026.],
+  [Prinos et al. _Honeyquest for LLMs: Rethinking Cyber Deception for AI Attackers._ arXiv preprint, 2026.],
+  [_Honey for the Agent: Cyber Deception and Behavioral Fingerprinting of LLM-Based Attackers._ Workshop on Active Defense and Deception, 2026.],
+))
