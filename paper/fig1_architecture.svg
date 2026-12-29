@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 265" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#56665E"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#047857"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#B93829"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="720" height="265" fill="#FFFFFF"/>
+
+  <!-- Top pipeline -->
+  <rect x="20" y="28" width="150" height="62" rx="5" fill="#F7F5EE" stroke="#56665E" stroke-width="1.2"/>
+  <text x="95" y="54" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#161B18">Input Material</text>
+  <text x="95" y="71" text-anchor="middle" font-size="9.5" fill="#56665E">Key K · Nonce N · Data</text>
+
+  <line x1="170" y1="59" x2="210" y2="59" stroke="#56665E" stroke-width="1.4" marker-end="url(#arr)"/>
+
+  <rect x="212" y="22" width="215" height="74" rx="5" fill="#EFECE3" stroke="#047857" stroke-width="1.6"/>
+  <text x="319" y="45" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#047857">SEMU-Core (512-bit State)</text>
+  <text x="319" y="62" text-anchor="middle" font-size="9.5" fill="#161B18">16 × u32 · ARX + χ CA + Tropical</text>
+  <text x="319" y="78" text-anchor="middle" font-size="8.8" fill="#56665E">4 rounds · native bitwise ops</text>
+
+  <line x1="427" y1="59" x2="467" y2="59" stroke="#047857" stroke-width="1.4" marker-end="url(#arrG)"/>
+
+  <rect x="469" y="28" width="231" height="62" rx="5" fill="#F7F5EE" stroke="#047857" stroke-width="1.4"/>
+  <text x="584" y="52" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#161B18">SEMU-Sponge (Duplex)</text>
+  <text x="584" y="69" text-anchor="middle" font-size="9.5" fill="#56665E">rate = 32 B · cap = 32 B · Hash/AEAD/WOTS+</text>
+
+  <!-- Branch trunk -->
+  <line x1="584" y1="90" x2="584" y2="122" stroke="#56665E" stroke-width="1.3"/>
+  <line x1="125" y1="122" x2="595" y2="122" stroke="#56665E" stroke-width="1.3"/>
+  <line x1="125" y1="122" x2="125" y2="148" stroke="#047857" stroke-width="1.3" marker-end="url(#arrG)"/>
+  <line x1="360" y1="122" x2="360" y2="148" stroke="#047857" stroke-width="1.3" marker-end="url(#arrG)"/>
+  <line x1="595" y1="122" x2="595" y2="148" stroke="#B93829" stroke-width="1.3" marker-end="url(#arrR)"/>
+
+  <!-- SILUMAN -->
+  <rect x="20" y="150" width="210" height="94" rx="5" fill="#F7F5EE" stroke="#047857" stroke-width="1.4"/>
+  <text x="125" y="172" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#047857">SILUMAN (Triple-Truth)</text>
+  <text x="125" y="190" text-anchor="middle" font-size="9.3" fill="#161B18">128 B blob = 8 B nonce + 3 × 40 B slots</text>
+  <text x="125" y="206" text-anchor="middle" font-size="9.0" fill="#56665E">Zero-padded · checks all 3 slots</text>
+  <text x="125" y="222" text-anchor="middle" font-size="9.0" fill="#56665E">Match → exact plaintext (no hints)</text>
+
+  <!-- FATAMORGANA -->
+  <rect x="255" y="150" width="210" height="94" rx="5" fill="#F7F5EE" stroke="#047857" stroke-width="1.4"/>
+  <text x="360" y="172" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#047857">FATAMORGANA (Worlds)</text>
+  <text x="360" y="190" text-anchor="middle" font-size="9.3" fill="#161B18">W = H("WORLD|" || K)</text>
+  <text x="360" y="206" text-anchor="middle" font-size="9.0" fill="#56665E">doc0 chat · doc1 reply · doc2 JSON</text>
+  <text x="360" y="222" text-anchor="middle" font-size="9.0" fill="#56665E">100% cross-document consistency</text>
+
+  <!-- CERMIN -->
+  <rect x="490" y="150" width="210" height="94" rx="5" fill="#FFFFFF" stroke="#B93829" stroke-width="1.4"/>
+  <text x="595" y="172" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#B93829">CERMIN (AI Bait Trap)</text>
+  <text x="595" y="190" text-anchor="middle" font-size="9.3" fill="#161B18">Triggered on wrong-key tag miss</text>
+  <text x="595" y="206" text-anchor="middle" font-size="9.0" fill="#56665E">sk_live_ / ghp_ / AKIA / xoxb- JSON</text>
+  <text x="595" y="222" text-anchor="middle" font-size="9.0" fill="#56665E">Outscores real secret (R@10 = 0%)</text>
+
+  <!-- Link SILUMAN miss -> CERMIN label -->
+  <text x="360" y="114" text-anchor="middle" font-size="8.6" fill="#56665E">derived primitives (shared 512-bit sponge · deterministic &amp; zero external runtime)</text>
+</svg>

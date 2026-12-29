@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" font-family="Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="700" height="240" fill="#FFFFFF"/>
+
+  <!-- Left Panel: Combined Score (0..14) -->
+  <text x="175" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#161B18">Combined Scanner (Entropy + 2.5 × Regex)</text>
+  <line x1="120" y1="40" x2="120" y2="190" stroke="#56665E" stroke-width="1"/>
+  <line x1="120" y1="190" x2="335" y2="190" stroke="#56665E" stroke-width="1"/>
+  <!-- Grid ticks 0, 5, 10, 14 -->
+  <g font-size="8.5" fill="#56665E" text-anchor="middle">
+    <text x="120" y="205">0</text>
+    <line x1="195" y1="40" x2="195" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="195" y="205">5</text>
+    <line x1="270" y1="40" x2="270" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="270" y="205">10</text>
+    <line x1="330" y1="40" x2="330" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="330" y="205">14</text>
+  </g>
+  <!-- Scale: 15px per unit -->
+  <text x="112" y="64" text-anchor="end" font-size="9.5" fill="#161B18">Low-entropy note</text>
+  <rect x="120" y="49" width="52.95" height="14" fill="#56665E"/>
+  <text x="177" y="60" font-size="8.5" fill="#161B18">3.53</text>
+  <rect x="120" y="65" width="187.38" height="14" fill="#047857"/>
+  <text x="311" y="76" font-size="8.5" fill="#047857" font-weight="bold">12.49</text>
+
+  <text x="112" y="114" text-anchor="end" font-size="9.5" fill="#161B18">Chat secret</text>
+  <rect x="120" y="99" width="47.75" height="14" fill="#56665E"/>
+  <text x="172" y="110" font-size="8.5" fill="#161B18">3.18</text>
+  <rect x="120" y="115" width="187.38" height="14" fill="#047857"/>
+  <text x="311" y="126" font-size="8.5" fill="#047857" font-weight="bold">12.49</text>
+
+  <text x="112" y="164" text-anchor="end" font-size="9.5" fill="#161B18">Real API key JSON</text>
+  <rect x="120" y="149" width="183.98" height="14" fill="#56665E"/>
+  <text x="307" y="160" font-size="8.5" fill="#161B18">12.27</text>
+  <rect x="120" y="165" width="187.38" height="14" fill="#047857"/>
+  <text x="311" y="176" font-size="8.5" fill="#047857" font-weight="bold">12.49</text>
+
+  <!-- Right Panel: Shannon Entropy (0..6 bits/char) -->
+  <text x="530" y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#161B18">Shannon Entropy (bits / char)</text>
+  <line x1="415" y1="40" x2="415" y2="190" stroke="#56665E" stroke-width="1"/>
+  <line x1="415" y1="190" x2="665" y2="190" stroke="#56665E" stroke-width="1"/>
+  <!-- Scale: 40px per bit -->
+  <g font-size="8.5" fill="#56665E" text-anchor="middle">
+    <text x="415" y="205">0</text>
+    <line x1="495" y1="40" x2="495" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="495" y="205">2</text>
+    <line x1="575" y1="40" x2="575" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="575" y="205">4</text>
+    <line x1="655" y1="40" x2="655" y2="190" stroke="#E2DFD4" stroke-width="0.8"/><text x="655" y="205">6</text>
+  </g>
+  <rect x="415" y="49" width="141.2" height="14" fill="#56665E"/>
+  <text x="560" y="60" font-size="8.5" fill="#161B18">3.53</text>
+  <rect x="415" y="65" width="199.68" height="14" fill="#047857"/>
+  <text x="619" y="76" font-size="8.5" fill="#047857" font-weight="bold">4.99</text>
+
+  <rect x="415" y="99" width="127.32" height="14" fill="#56665E"/>
+  <text x="546" y="110" font-size="8.5" fill="#161B18">3.18</text>
+  <rect x="415" y="115" width="199.68" height="14" fill="#047857"/>
+  <text x="619" y="126" font-size="8.5" fill="#047857" font-weight="bold">4.99</text>
+
+  <rect x="415" y="149" width="190.6" height="14" fill="#56665E"/>
+  <text x="609" y="160" font-size="8.5" fill="#161B18">4.77</text>
+  <rect x="415" y="165" width="199.68" height="14" fill="#047857"/>
+  <text x="619" y="176" font-size="8.5" fill="#047857" font-weight="bold">4.99</text>
+
+  <!-- Legend -->
+  <rect x="215" y="220" width="12" height="10" fill="#56665E"/>
+  <text x="232" y="229" font-size="9.5" fill="#161B18">Real secret score</text>
+  <rect x="355" y="220" width="12" height="10" fill="#047857"/>
+  <text x="372" y="229" font-size="9.5" fill="#161B18">CERMIN decoy mean (N = 300 wrong keys)</text>
+</svg>

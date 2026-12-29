@@ -49,6 +49,13 @@ Traditional authenticated encryption (AEAD) emits explicit authentication failur
 
 = System Design
 
+Figure 1 summarizes the layered architecture of `SEMU v0.3.1`, where all three experimental mechanisms share one 512-bit duplex sponge built on `SEMU-Core`.
+
+#figure(
+  image("fig1_architecture.svg", width: 98%),
+  caption: [`SEMU v0.3.1` architecture: shared 512-bit `SEMU-Core` and duplex sponge feeding `SILUMAN`, `FATAMORGANA`, and `CERMIN`.],
+)
+
 == `SEMU-Core`: 512-bit Duplex Sponge Permutation
 
 SEMU builds all higher-level primitives on a 512-bit state ($16 times 32$-bit words held in `i64` lanes masked to `0xFFFFFFFF` using native Wang bitwise operators `&`, `|`, `^`, `~`, `<<`, `>>`). Each round executes column and diagonal ARX quarter-rounds with asymmetric round constants. `SEMU-Core` supports three comparative modes:
@@ -134,12 +141,22 @@ To avoid circular self-evaluation, we scored `CERMIN` outputs from `semu siluman
   [Real API key JSON], [Combined], [12.265], [12.492], [301.0 / 301], [0.00332], [0%],
 )
 
-*Interpretation.* Under entropy and combined ranking, all 300 decoys strictly outscored even the high-entropy `sk_live_` API-key JSON (`4.765 < min decoy 4.815`), pinning `Recall@1` and `Recall@10` to `0%`. Under regex-only scoring, the API key matched the same 3 rule classes as the decoys, yielding a 301-way tie (expected midpoint rank `151.0/301`). In practice, an attacker adding deduplication or template-fingerprint filters in a white-box setting would immediately neutralize these fixed-template baits.
+*Interpretation.* As shown visually in Figure 2, under both entropy and combined ranking, all 300 decoys strictly outscored even the high-entropy `sk_live_` API-key JSON (`4.765 < min decoy 4.815`), pinning `Recall@1` and `Recall@10` to `0%`. Under regex-only scoring, the API key matched the same 3 rule classes as the decoys, yielding a 301-way tie (expected midpoint rank `151.0/301`). In practice, an attacker adding deduplication or template-fingerprint filters in a white-box setting would immediately neutralize these fixed-template baits.
+
+#figure(
+  image("fig2_cermin_ranking.svg", width: 96%),
+  caption: [`CERMIN` decoy mean scores vs. three real secret classes under combined and Shannon entropy scanners (`N = 300` wrong keys).],
+)
 
 == `FATAMORGANA` Consistency & `SILUMAN` Case Study (Bug Discovery)
 
 - *`FATAMORGANA` (`N = 400` distinct keys):* Achieved *400/400 (100.0%)* cross-document consistency (all six entities matched identically across chat, reply, and JSON calendar). Due to the compact 3,072-world template space, *381 unique worlds* appeared (*19 birthday collisions*).
-- *`SILUMAN` Self-Cancelling Padding Bug (`N = 40` blobs, 5,120 bytes):* All blobs maintained exact invariant length (`256` hex chars). However, our initial v0.3.0 chi-square test over byte frequencies flagged severe non-uniformity: *`chi²(df=255) = 415.8`* (`7.9485` bits/byte). Position tracing revealed byte `0x97` (`151`) occurring *65 times* (expected `20`), exclusively at slot offsets `j = 12` (blob offsets `20`, `60`, and `100`). Root cause: padding read the sponge word `s[(i + 8) & 15] ^ (i * 37)` *before* encryption, so at `i = 11` (`j = 12`), `(s[3] ^ 407) & 0xFF` cancelled directly against the keystream byte `s[3] & 0xFF`, leaking constant `407 & 0xFF = 151` whenever a secret was shorter than 11 bytes. Replacing pre-keystream state padding with standard zero padding in v0.3.1 dropped `chi²(df=255)` to *`271.0`* (`p ≈ 0.24`, consistent with uniform random) and raised pooled entropy to *`7.9620` bits/byte*.
+- *`SILUMAN` Self-Cancelling Padding Bug (`N = 40` blobs, 5,120 bytes):* All blobs maintained exact invariant length (`256` hex chars). However, our initial v0.3.0 chi-square test over byte frequencies flagged severe non-uniformity: *`chi²(df=255) = 415.8`* (`z = 6.03`, `p = 8.4 × 10⁻¹⁰` via Wilson-Hilferty approximation, `7.9485` bits/byte). Position tracing revealed byte `0x97` (`151`) occurring *65 times* (expected `20`), exclusively at slot offsets `j = 12` (blob offsets `20`, `60`, and `100`). Root cause: padding read the sponge word `s[(i + 8) & 15] ^ (i * 37)` *before* encryption, so at `i = 11` (`j = 12`), `(s[3] ^ 407) & 0xFF` cancelled directly against the keystream byte `s[3] & 0xFF`, leaking constant `407 & 0xFF = 151` whenever a secret was shorter than 11 bytes. Replacing pre-keystream state padding with standard zero padding in v0.3.1 dropped `chi²(df=255)` to *`271.0`* (`z = 0.72`, `p = 0.235`, consistent with uniform random; Figure 3) and raised pooled entropy to *`7.9620` bits/byte*.
+
+#figure(
+  image("fig3_siluman_chi2.svg", width: 88%),
+  caption: [`SILUMAN` byte-frequency chi-square statistic (`df = 255`, 40 blobs = 5,120 bytes) before (`v0.3.0`) and after (`v0.3.1`) fixing the self-cancelling padding bug.],
+)
 
 == Multi-Backend Throughput & Artifact Footprint
 
@@ -165,7 +182,7 @@ To strengthen SEMU toward peer-reviewed venues (e.g., IACR ePrint or cyber-decep
 #kd_bib((
   [A. Juels and T. Ristenpart. _Honey Encryption: Security Beyond the Brute-Force Bound._ EUROCRYPT 2014.],
   [A. Juels and R. L. Rivest. _Honeywords: Making Password-Cracking Detectable._ ACM CCS 2013.],
-  [Firza and Barmawi. _Increasing Plaintext Indistinguishability in Honey Encryption using Context Relation-based Decoy Chat Message._ 2026.],
-  [Prinos et al. _Honeyquest for LLMs: Rethinking Cyber Deception for AI Attackers._ arXiv preprint, 2026.],
-  [_Honey for the Agent: Cyber Deception and Behavioral Fingerprinting of LLM-Based Attackers._ Workshop on Active Defense and Deception, 2026.],
+  [Y. Firza and A. M. Barmawi. _Increasing Plaintext Indistinguishability in Honey Encryption using Context Relation-based Decoy Chat Message._ JOIN (Jurnal Online Informatika), Vol. 11, No. 2, pp. 256–268, 2026. DOI: #link("https://doi.org/10.15575/join.v11i2.1776")[10.15575/join.v11i2.1776].],
+  [K. Prinos, L. Brush, and C. Denton. _Honeyquest for LLMs: Rethinking Cyber Deception for AI Attackers._ arXiv:#link("https://arxiv.org/abs/2606.21037")[2606.21037], 2026.],
+  [D. Maddaloni, A. Safargalieva, and E. Vasilomanolakis. _Honey for the Agent: Cyber Deception and Behavioral Fingerprinting of LLM-Based Attackers._ 5th Workshop on Active Defense and Deception (AD&D, co-located with ESORICS), 2026.],
 ))
