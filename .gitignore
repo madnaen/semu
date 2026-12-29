@@ -1,0 +1,6 @@
+semu
+*.wasm
+*.exe
+*.o
+*.out
+.DS_Store
